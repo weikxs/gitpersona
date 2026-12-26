@@ -58,7 +58,8 @@ jobs:
       - name: Install with the script
         run: |
           sh install.sh --dir "$RUNNER_TEMP/bin" --no-modify-path
-          if [ "$(uname -s)" = Darwin ]; then bin="$RUNNER_TEMP/bin/gitpersona"; else bin=/usr/bin/gitpersona; fi
+          # The Mac archive (and a Linux archive of releases up to 0.2.0) goes to --dir; a Linux package to /usr/bin.
+          if [ -x "$RUNNER_TEMP/bin/gitpersona" ]; then bin="$RUNNER_TEMP/bin/gitpersona"; else bin=/usr/bin/gitpersona; fi
           "$bin" version
           echo "BIN=$bin" >> "$GITHUB_ENV"
       - name: The build matches this CPU
