@@ -1,14 +1,16 @@
 #!/bin/sh
-# Runs install.sh in Linux containers against a published release: several
-# distributions and both CPUs, as root and as a user, with curl and with
-# wget only, upgrading, every shell's PATH setup, and the failures (a wrong
-# checksum, an unknown release, an unsupported system or CPU). Nothing is
-# installed on the machine running it. One container at a time, one CPU each.
+# Runs install.sh in Linux containers against a published release up to
+# 0.2.0, which had an archive for every system and CPU: several distributions
+# and both CPUs, as root and as a user, with curl and with wget only,
+# upgrading, every shell's PATH setup, and the failures (a wrong checksum, an
+# unknown release, an unsupported system or CPU). Nothing is installed on the
+# machine running it. One container at a time, one CPU each. The packages of
+# later releases are installed and run before each release by full.yml.
 #
-# usage: test/install/docker-test.sh [release tag, default v0.1.0]
+# usage: test/install/docker-test.sh [release tag, default v0.2.0]
 set -eu
 
-TAG="${1:-v0.1.0}"
+TAG="${1:-v0.2.0}"
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 DOCKER="docker run --rm --cpus 1 --memory 1g -v $ROOT/install.sh:/install.sh:ro"
 passed=0
@@ -33,14 +35,14 @@ APT_CURL='apt-get -qq update >/dev/null && apt-get -qq install -y curl ca-certif
 USER_SETUP='useradd -m -s /bin/bash dev'
 AS_DEV='su dev -c'
 
-check "debian 12 arm64, user, curl, latest release, PATH in ~/.bashrc, upgrade keeps one PATH line" \
+check "debian 12 arm64, user, curl, PATH in ~/.bashrc, upgrade keeps one PATH line" \
 	debian:12 linux/arm64 "$APT_CURL && $USER_SETUP && $AS_DEV '
 		set -e
-		SHELL=/bin/bash sh /install.sh
+		SHELL=/bin/bash sh /install.sh --version $TAG
 		test -x ~/.local/bin/gitpersona
 		~/.local/bin/gitpersona version | grep -q \"^gitpersona ${TAG#v} \"
 		grep -q \"export PATH=\\\"\$HOME/.local/bin:\\\$PATH\\\"\" ~/.bashrc
-		SHELL=/bin/bash sh /install.sh >/dev/null
+		SHELL=/bin/bash sh /install.sh --version $TAG >/dev/null
 		test \$(grep -c \"Added by the GitPersona installer\" ~/.bashrc) = 1
 		bash -ic \"gitpersona version\" 2>/dev/null | grep -q gitpersona
 		echo ok'"
@@ -49,18 +51,18 @@ check "ubuntu 24.04 amd64 (emulated), root, curl, --version, lands in /usr/local
 	ubuntu:24.04 linux/amd64 "$APT_CURL && sh /install.sh --version $TAG >/tmp/log && test -x /usr/local/bin/gitpersona &&
 		gitpersona version | grep -q \"${TAG#v}\" && ! grep -q 'added' /tmp/log && echo ok"
 
-check "alpine 3.20 arm64, root, busybox wget only, latest release" \
-	alpine:3.20 linux/arm64 "! command -v curl >/dev/null && sh /install.sh && gitpersona version | grep -q \"${TAG#v}\" && echo ok"
+check "alpine 3.20 arm64, root, busybox wget only" \
+	alpine:3.20 linux/arm64 "! command -v curl >/dev/null && sh /install.sh --version $TAG && gitpersona version | grep -q \"${TAG#v}\" && echo ok"
 
 check "fedora 41 amd64 (emulated), root, curl" \
 	fedora:41 linux/amd64 "sh /install.sh --version ${TAG#v} && /usr/local/bin/gitpersona version | grep -q \"${TAG#v}\" && echo ok"
 
 check "zsh, fish and other shells get their own startup file (root, --dir off PATH); --no-modify-path changes none" \
 	alpine:3.20 linux/arm64 "set -e
-		export HOME=/tmp/h1; SHELL=/bin/zsh sh /install.sh --dir \$HOME/.local/bin >/dev/null; grep -q '.local/bin' /tmp/h1/.zshrc
-		export HOME=/tmp/h2; SHELL=/usr/bin/fish sh /install.sh --dir \$HOME/.local/bin >/dev/null; grep -q 'fish_add_path -g \"/tmp/h2/.local/bin\"' /tmp/h2/.config/fish/conf.d/gitpersona-path.fish
-		export HOME=/tmp/h3; SHELL=/bin/dash sh /install.sh --dir \$HOME/.local/bin >/dev/null; grep -q '.local/bin' /tmp/h3/.profile
-		export HOME=/tmp/h4; SHELL=/bin/zsh sh /install.sh --no-modify-path --dir ~/tools >/tmp/log; test -x /tmp/h4/tools/gitpersona; test ! -e /tmp/h4/.zshrc
+		export HOME=/tmp/h1; SHELL=/bin/zsh sh /install.sh --version $TAG --dir \$HOME/.local/bin >/dev/null; grep -q '.local/bin' /tmp/h1/.zshrc
+		export HOME=/tmp/h2; SHELL=/usr/bin/fish sh /install.sh --version $TAG --dir \$HOME/.local/bin >/dev/null; grep -q 'fish_add_path -g \"/tmp/h2/.local/bin\"' /tmp/h2/.config/fish/conf.d/gitpersona-path.fish
+		export HOME=/tmp/h3; SHELL=/bin/dash sh /install.sh --version $TAG --dir \$HOME/.local/bin >/dev/null; grep -q '.local/bin' /tmp/h3/.profile
+		export HOME=/tmp/h4; SHELL=/bin/zsh sh /install.sh --version $TAG --no-modify-path --dir ~/tools >/tmp/log; test -x /tmp/h4/tools/gitpersona; test ! -e /tmp/h4/.zshrc
 		grep -q 'not on your PATH' /tmp/log
 		echo ok"
 

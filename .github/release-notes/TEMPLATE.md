@@ -94,25 +94,29 @@ Released on `YYYY-MM-DD`.
 
 ## Install
 
-- Script (macOS and Linux, fully automatic): `curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh`
-- Homebrew (macOS and Linux): `brew install weikxs/tap/gitpersona`, or `brew upgrade gitpersona`
-- Go 1.26+: `go install github.com/weikxs/gitpersona/cmd/gitpersona@vX.Y.Z`
-- A package or archive below; check it against `checksums.txt`
+- Script (macOS and Linux, fully automatic; it picks the right package below): `curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh`
+- Homebrew (macOS, Apple silicon): `brew install weikxs/tap/gitpersona`, or `brew upgrade gitpersona`
+- Go 1.26+, on any system: `go install github.com/weikxs/gitpersona/cmd/gitpersona@vX.Y.Z`
+- Or download the package for your system (click its name), check it against `checksums.txt` and install it:
 
-| File | Platform |
-|---|---|
-| `gitpersona_X.Y.Z_darwin_arm64.tar.gz` | macOS, Apple silicon |
-| `gitpersona_X.Y.Z_darwin_amd64.tar.gz` | macOS, Intel |
-| `gitpersona_X.Y.Z_linux_amd64.deb` / `_arm64.deb` | Debian, Ubuntu (x86_64 / arm64) |
-| `gitpersona_X.Y.Z_linux_amd64.rpm` / `_arm64.rpm` | Fedora, RHEL (x86_64 / arm64) |
-| `gitpersona_X.Y.Z_linux_amd64.tar.gz` / `_arm64.tar.gz` | Any Linux, Alpine and Arch too (x86_64 / arm64) |
+<!-- One row per package, each name linked to https://github.com/weikxs/gitpersona/releases/download/vX.Y.Z/<file>. -->
+| Package | For | Install it by hand |
+|---|---|---|
+| [`gitpersona_X.Y.Z_darwin_arm64.tar.gz`](https://github.com/weikxs/gitpersona/releases/download/vX.Y.Z/gitpersona_X.Y.Z_darwin_arm64.tar.gz) | **macOS** on Apple silicon (M1 or later) | `tar -xzf gitpersona_X.Y.Z_darwin_arm64.tar.gz gitpersona`, then move `gitpersona` to a folder on your PATH |
+| [`gitpersona_X.Y.Z_linux_amd64.deb`](https://github.com/weikxs/gitpersona/releases/download/vX.Y.Z/gitpersona_X.Y.Z_linux_amd64.deb) | **Linux** x86_64: Debian, Ubuntu, Linux Mint and their relatives | `sudo apt install ./gitpersona_X.Y.Z_linux_amd64.deb` |
+| [`gitpersona_X.Y.Z_linux_amd64.rpm`](https://github.com/weikxs/gitpersona/releases/download/vX.Y.Z/gitpersona_X.Y.Z_linux_amd64.rpm) | **Linux** x86_64: Fedora, RHEL, CentOS Stream, openSUSE | `sudo dnf install ./gitpersona_X.Y.Z_linux_amd64.rpm` (openSUSE: `sudo zypper install`) |
+| [`gitpersona_X.Y.Z_linux_amd64.pkg.tar.zst`](https://github.com/weikxs/gitpersona/releases/download/vX.Y.Z/gitpersona_X.Y.Z_linux_amd64.pkg.tar.zst) | **Linux** x86_64: Arch Linux, Manjaro, EndeavourOS | `sudo pacman -U ./gitpersona_X.Y.Z_linux_amd64.pkg.tar.zst` |
+| [`checksums.txt`](https://github.com/weikxs/gitpersona/releases/download/vX.Y.Z/checksums.txt) | Every system: the SHA-256 of each package | `sha256sum --ignore-missing -c checksums.txt` (macOS: `shasum -a 256 --ignore-missing -c checksums.txt`) |
+
+The Linux packages install `/usr/bin/gitpersona` and need `git`. Intel Macs, Linux on arm64 and systems without
+apt, dnf, zypper or pacman (such as Alpine) have no package: use Go as above.
 
 Then sign in to each GitHub account once with `gh auth login`, and run `gitpersona setup --web`.
 
 ## Compatibility
 
-- macOS 12 or newer on Apple silicon and Intel; Linux on x86_64 and arm64 (glibc or musl: Debian, Ubuntu, Fedora,
-  Arch, Alpine and others). Windows is planned.
+- Packages: macOS 12 or newer on Apple silicon; Linux on x86_64 with apt, dnf, zypper or pacman. Other systems and
+  CPUs, Intel Macs and Linux arm64 included, build it with Go. Windows is planned.
 - Git 2.31 or newer (2.36 or newer if you have your own `includeIf "hasconfig:…"` rules).
 - For GitHub profiles, the GitHub CLI 2.40 or newer; for other hosts, a credential helper such as the system keychain
   or Git Credential Manager.

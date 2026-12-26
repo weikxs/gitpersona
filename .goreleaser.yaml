@@ -6,41 +6,66 @@ before:
   hooks:
     - go mod tidy
 
+# Four packages: the Mac (Apple silicon) archive, and the Linux (x86_64) .deb,
+# .rpm and Arch package. The build date is the commit's, and file times are
+# the commit's, so the same commit always builds the same files: the release
+# can be compared with the packages checked before it.
 builds:
-  - id: gitpersona
+  - id: darwin
     main: ./cmd/gitpersona
     binary: gitpersona
     env:
       - CGO_ENABLED=0
-    goos: [darwin, linux]
-    goarch: [amd64, arm64]
+    goos: [darwin]
+    goarch: [arm64]
     flags:
       - -trimpath
-    ldflags:
+    ldflags: &ldflags
       - -s -w
       - -X github.com/weikxs/gitpersona/internal/version.version={{ .Version }}
       - -X github.com/weikxs/gitpersona/internal/version.commit={{ .ShortCommit }}
-      - -X github.com/weikxs/gitpersona/internal/version.date={{ .Date }}
+      - -X github.com/weikxs/gitpersona/internal/version.date={{ .CommitDate }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+  - id: linux
+    main: ./cmd/gitpersona
+    binary: gitpersona
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64]
+    flags:
+      - -trimpath
+    ldflags: *ldflags
+    mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
-  - formats: [tar.gz]
+  - ids: [darwin]
+    formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    builds_info:
+      mtime: "{{ .CommitDate }}"
     files:
-      - LICENSE
-      - README.md
-      - README.zh-CN.md
+      - src: LICENSE
+        info: &fileinfo
+          mtime: "{{ .CommitDate }}"
+      - src: README.md
+        info: *fileinfo
+      - src: README.zh-CN.md
+        info: *fileinfo
 
 # Linux packages: the system's package manager installs /usr/bin/gitpersona,
 # a path that stays the same across upgrades (the Git configuration calls it).
 nfpms:
   - id: linux-packages
+    ids: [linux]
     package_name: gitpersona
     file_name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     homepage: https://github.com/weikxs/gitpersona
     maintainer: Weikxs <weikxs.dev@gmail.com>
     description: Git profiles that follow your directories
     license: MIT
-    formats: [deb, rpm]
+    formats: [deb, rpm, archlinux]
+    mtime: "{{ .CommitDate }}"
     bindir: /usr/bin
     dependencies: [git]
     contents:
@@ -48,6 +73,8 @@ nfpms:
         dst: /usr/share/licenses/gitpersona/LICENSE
       - src: README.md
         dst: /usr/share/doc/gitpersona/README.md
+    archlinux:
+      packager: Weikxs <weikxs.dev@gmail.com>
 
 checksum:
   name_template: checksums.txt
