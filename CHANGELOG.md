@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+### Fixed
+
+- The release page shows its release notes. The notes of v0.2.0 and v0.3.0 were not published with them and were
+  added by hand.
+
 ## [0.3.0] - 2026-12-26
 
 GitPersona now ships four packages, each installed and run on its system before a release is published, and keeps

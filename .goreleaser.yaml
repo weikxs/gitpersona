@@ -87,10 +87,11 @@ release:
     name: gitpersona
   name_template: "GitPersona {{ .Tag }}"
 
-# The release notes come from CHANGELOG.md (scripts/release-notes.sh); the
-# list of commits, with their hashes and author emails, is not used.
-changelog:
-  disable: true
+# The release page is .github/release-notes/<tag>.md, passed with
+# --release-notes by release.yml (which fails without it). Given that file,
+# GoReleaser publishes it as is and never builds the list of commits, with
+# their hashes and author emails. Do not set changelog.disable: it skips the
+# step that reads the file too, and the release page comes out empty.
 
 homebrew_casks:
   - name: gitpersona
