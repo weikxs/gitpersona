@@ -86,7 +86,9 @@ func TestAStaleLockIsTakenOver(t *testing.T) {
 		t.Fatalf("a lock left by a stopped page should be taken over: %v", err)
 	}
 	release()
-	if _, err := os.Stat(filepath.Join(dir, uiLockName)); !os.IsNotExist(err) {
-		t.Error("releasing should remove the lock")
+	again, err := lockUI(dir)
+	if err != nil {
+		t.Fatalf("after release: %v, want the lock free", err)
 	}
+	again()
 }

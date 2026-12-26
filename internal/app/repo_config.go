@@ -52,12 +52,6 @@ func (c repoConfig) get(key string) string {
 	return e.value
 }
 
-// getIn returns key's value from one scope only, includes and all.
-func (c repoConfig) getIn(scope, key string) string {
-	e, _ := c.last(key, scope)
-	return e.value
-}
-
 // getLocal returns key's value from the repository's own config file, as
 // `git config --local <key>` does: files that file includes do not count.
 // root is the directory Git ran in, gitDir the repository's Git directory.

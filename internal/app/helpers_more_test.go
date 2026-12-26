@@ -65,7 +65,7 @@ func TestHelperChecksFailClearlyWhenGitCannotReadItsSettings(t *testing.T) {
 	if _, _, err := env.helpersProblem(ctx, globex); err == nil {
 		t.Error("helpersProblem with an unreadable setting succeeded")
 	}
-	if ok := Doctor(ctx, env); ok {
+	if ok := DoctorWith(ctx, env, DoctorOptions{}); ok {
 		t.Errorf("doctor passed although Git cannot read its settings:\n%s", out.String())
 	}
 }

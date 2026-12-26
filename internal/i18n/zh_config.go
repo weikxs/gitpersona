@@ -8,7 +8,6 @@ func init() {
 		"read %s: %w":                                      "读取 %s 失败：%w",
 		"parse %s: %w":                                     "解析 %s 失败：%w",
 		"unknown keys: %s":                                 "未知的键：%s",
-		"encode configuration: %w":                         "编码配置失败：%w",
 		"dirs is not an array; edit it by hand":            "dirs 不是数组，请手动编辑",
 		"dirs array is not closed":                         "dirs 数组没有结束",
 		"profile %q already exists":                        "配置文件 %q 已存在",

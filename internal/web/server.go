@@ -35,6 +35,10 @@ const (
 	// within it and keeps the server running.
 	defaultByeGrace = 10 * time.Second
 	readTimeout     = 10 * time.Second
+	// bodyTimeout bounds reading a whole request; bodies are small JSON.
+	bodyTimeout = 30 * time.Second
+	// connIdleTimeout closes a kept-alive connection the page stopped using.
+	connIdleTimeout = time.Minute
 	csrfPlaceholder = "{{CSRF}}"
 	langPlaceholder = "{{LANG}}"
 )
@@ -42,9 +46,8 @@ const (
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
 	"connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 
-// Handlers are the API routes, as ServeMux patterns ("GET /api/state").
+// Handlers configures the page; API routes are added with Register.
 type Handlers struct {
-	API map[string]http.HandlerFunc
 	// SystemLang is the system's language when the page has it ("en" or
 	// "zh"); the page starts in it, else in the browser's, else English.
 	SystemLang string
@@ -84,9 +87,6 @@ func New(addr string, h Handlers) (*Server, error) {
 	}
 	s := &Server{addr: addr, key: randomToken(), csrf: randomToken(), lang: h.SystemLang, mux: http.NewServeMux(),
 		idle: defaultIdle, byeGrace: defaultByeGrace, done: make(chan struct{})}
-	for pattern, handler := range h.API {
-		s.mux.HandleFunc(pattern, handler)
-	}
 	s.mux.HandleFunc("GET /{$}", s.index)
 	s.mux.HandleFunc("POST /api/bye", s.bye)
 	staticFS, _ := fs.Sub(static, "static")
@@ -109,12 +109,6 @@ func (s *Server) Register(routes map[string]http.HandlerFunc) {
 	}
 }
 
-// Key is the one-time key for the launch URL.
-func (s *Server) Key() string { return s.key }
-
-// CSRFToken is the token changes must carry in the X-GitPersona-CSRF header.
-func (s *Server) CSRFToken() string { return s.csrf }
-
 // URL is the launch URL to open in a browser.
 func (s *Server) URL() string { return "http://" + s.addr + "/?key=" + s.key }
 
@@ -125,7 +119,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	s.touch()
 	if r.URL.Query().Has("key") {
 		s.exchangeKey(w, r)
 		return
@@ -135,10 +128,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"each link works once, so run `gitpersona ui` again for a new one", http.StatusForbidden)
 		return
 	}
-	if r.Method != http.MethodGet && r.Method != http.MethodHead && !s.validChange(r) {
+	if !s.validRequest(r) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
+	// Only the page's own requests keep the server running.
+	s.touch()
 	s.mux.ServeHTTP(w, r)
 }
 
@@ -150,6 +145,7 @@ func (s *Server) exchangeKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.keyUsed = true
+	s.touchLocked()
 	session := randomToken()
 	s.sessions = append(s.sessions, session)
 	// Not Secure: the page is served over plain http on 127.0.0.1 only, where
@@ -174,8 +170,20 @@ func (s *Server) validSession(r *http.Request) bool {
 	return false
 }
 
-func (s *Server) validChange(r *http.Request) bool {
-	return r.Header.Get("Origin") == "http://"+s.addr && equal(r.Header.Get(csrfHeader), s.csrf)
+// validRequest reports whether a request with a valid session may be served.
+// Reading the page and its static files needs nothing more. Every other
+// request must carry the page's CSRF token, reads of the API included: the
+// session cookie alone is also sent by pages on other ports of 127.0.0.1,
+// which count as the same site. Changes must also come from the page's origin.
+func (s *Server) validRequest(r *http.Request) bool {
+	read := r.Method == http.MethodGet || r.Method == http.MethodHead
+	if read && (r.URL.Path == "/" || strings.HasPrefix(r.URL.Path, "/static/")) {
+		return true
+	}
+	if !equal(r.Header.Get(csrfHeader), s.csrf) {
+		return false
+	}
+	return read || r.Header.Get("Origin") == "http://"+s.addr
 }
 
 func (s *Server) index(w http.ResponseWriter, _ *http.Request) {
@@ -196,7 +204,7 @@ func Listen() (net.Listener, error) {
 
 // Serve serves on ln until ctx ends, Stop is called, or the server has been idle.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
-	srv := &http.Server{Handler: s, ReadHeaderTimeout: readTimeout}
+	srv := &http.Server{Handler: s, ReadHeaderTimeout: readTimeout, ReadTimeout: bodyTimeout, IdleTimeout: connIdleTimeout}
 	errs := make(chan error, 1)
 	go func() { errs <- srv.Serve(ln) }()
 	select {
@@ -230,6 +238,11 @@ func (s *Server) idleTimer() <-chan struct{} {
 func (s *Server) touch() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.touchLocked()
+}
+
+// touchLocked is touch for a caller that holds s.mu.
+func (s *Server) touchLocked() {
 	if s.timer != nil {
 		s.timer.Reset(s.idle)
 	}

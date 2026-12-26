@@ -98,7 +98,7 @@ func TestDoctorWithoutGH(t *testing.T) {
 	env, out := w.env(t, w.home)
 	env.LookPath = func(string) (string, error) { return "", errors.New("not found") }
 
-	if Doctor(context.Background(), env) {
+	if DoctorWith(context.Background(), env, DoctorOptions{}) {
 		t.Fatal("Doctor() passed without gh")
 	}
 	if !strings.Contains(out.String(), "https://cli.github.com") {
@@ -111,7 +111,7 @@ func TestDoctorAccountNotSignedIn(t *testing.T) {
 	t.Setenv("FAKE_GH_ACCOUNTS", "octo-alex")
 	env, out := w.env(t, w.home)
 
-	if Doctor(context.Background(), env) {
+	if DoctorWith(context.Background(), env, DoctorOptions{}) {
 		t.Fatal("Doctor() passed with an account that is not signed in")
 	}
 	if !strings.Contains(out.String(), "acme-alex is not signed in") || !strings.Contains(out.String(), "gh auth login --hostname github.com") {
@@ -126,7 +126,7 @@ func TestDoctorReportsGHStatusFailure(t *testing.T) {
 	env, out := w.env(t, w.home)
 	env.LookPath = func(string) (string, error) { return brokenGH, nil }
 
-	if Doctor(context.Background(), env) || !strings.Contains(out.String(), "could not ask gh") {
+	if DoctorWith(context.Background(), env, DoctorOptions{}) || !strings.Contains(out.String(), "could not ask gh") {
 		t.Fatalf("doctor should report that gh could not be queried:\n%s", out.String())
 	}
 }
@@ -155,10 +155,10 @@ func TestNeverTouchesKeysOrTokensOutsideCredentialRequests(t *testing.T) {
 	if err := Apply(context.Background(), env, ApplyOptions{}); err != nil {
 		t.Fatalf("Apply() with unreadable keys: %v", err)
 	}
-	if err := Whoami(context.Background(), env, false); err != nil {
+	if err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: false}); err != nil {
 		t.Fatalf("Whoami() with unreadable keys: %v", err)
 	}
-	if !Doctor(context.Background(), env) {
+	if !DoctorWith(context.Background(), env, DoctorOptions{}) {
 		t.Fatalf("Doctor() with unreadable keys failed:\n%s", out.String())
 	}
 
@@ -190,7 +190,7 @@ dirs = ["~/Projects/clients/globex"]
 	}
 	out.Reset()
 
-	if !Doctor(context.Background(), env) || strings.Contains(out.String(), "GitHub CLI") {
+	if !DoctorWith(context.Background(), env, DoctorOptions{}) || strings.Contains(out.String(), "GitHub CLI") {
 		t.Fatalf("doctor with only GitLab profiles should pass without checking gh:\n%s", out.String())
 	}
 }
@@ -205,7 +205,7 @@ func TestApplyAndDoctorReportBrokenMarkers(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), ".gitconfig") {
 		t.Fatalf("Apply() error = %v, want it to name ~/.gitconfig", err)
 	}
-	if Doctor(context.Background(), env) || !strings.Contains(out.String(), "generated Git configuration:") {
+	if DoctorWith(context.Background(), env, DoctorOptions{}) || !strings.Contains(out.String(), "generated Git configuration:") {
 		t.Fatalf("doctor should report the broken markers:\n%s", out.String())
 	}
 }
@@ -236,7 +236,7 @@ func TestWhoamiOutsideARepositoryReportsWhatGitUsesAndWhatNewReposGet(t *testing
 	}
 
 	out.Reset()
-	if err := Whoami(context.Background(), env, true); err != nil {
+	if err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: true}); err != nil {
 		t.Fatal(err)
 	}
 	var got WhoamiReport
@@ -251,7 +251,7 @@ func TestWhoamiOutsideARepositoryReportsWhatGitUsesAndWhatNewReposGet(t *testing
 	}
 
 	out.Reset()
-	if err := Whoami(context.Background(), env, false); err != nil {
+	if err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: false}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "Not inside a Git repository") || !strings.Contains(out.String(), "will use octo-alex") {
@@ -275,7 +275,7 @@ func TestWhoamiAgreesWithGitInWorktrees(t *testing.T) {
 	for wt, want := range map[string]string{acmeWorktree: "personal", pinWorktree: "globex"} {
 		env.WorkDir = wt
 		out.Reset()
-		if err := Whoami(context.Background(), env, true); err != nil {
+		if err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: true}); err != nil {
 			t.Fatal(err)
 		}
 		var got WhoamiReport
@@ -414,7 +414,7 @@ func TestDoctorListsOutOfDateFiles(t *testing.T) {
 	env.Executable = "/tmp/home/upgraded/gitpersona"
 	out.Reset()
 
-	if Doctor(context.Background(), env) {
+	if DoctorWith(context.Background(), env, DoctorOptions{}) {
 		t.Fatal("Doctor() passed although the helper path changed")
 	}
 	if !strings.Contains(out.String(), "~/.config/gitpersona/profiles/acme.gitconfig") {
@@ -478,7 +478,7 @@ func TestSettingsAddedAfterTheBlockAreDetectedAndApplyMovesTheBlockLast(t *testi
 	}
 	out.Reset()
 
-	if Doctor(context.Background(), env) || !strings.Contains(out.String(), "after the GitPersona block") {
+	if DoctorWith(context.Background(), env, DoctorOptions{}) || !strings.Contains(out.String(), "after the GitPersona block") {
 		t.Fatalf("doctor must flag settings after the block:\n%s", out.String())
 	}
 	if err := Apply(context.Background(), env, ApplyOptions{}); err != nil {
@@ -518,7 +518,7 @@ func TestReadOnlyAdviceCanBePastedAndIsRecognized(t *testing.T) {
 		t.Fatalf("apply after pasting the suggested block = %v, want it to recognize the block", err)
 	}
 	out.Reset()
-	if !Doctor(context.Background(), env) {
+	if !DoctorWith(context.Background(), env, DoctorOptions{}) {
 		t.Fatalf("doctor after pasting the suggested block:\n%s", out.String())
 	}
 }
@@ -535,7 +535,7 @@ func TestWhoamiInBareRepositoryAndInsideDotGit(t *testing.T) {
 	for _, dir := range []string{bare, filepath.Join(w.repos["blog"], ".git")} {
 		env.WorkDir = dir
 		out.Reset()
-		if err := Whoami(context.Background(), env, true); err != nil {
+		if err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: true}); err != nil {
 			t.Fatal(err)
 		}
 		var got WhoamiReport
@@ -576,7 +576,7 @@ func TestDoctorDoesNotClaimSignedOutWhenGHCannotBeQueried(t *testing.T) {
 	env, out := w.env(t, w.home)
 	env.LookPath = func(string) (string, error) { return brokenGH, nil }
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if strings.Contains(out.String(), "is not signed in") {
 		t.Fatalf("doctor claimed an account is signed out although gh could not be queried:\n%s", out.String())
@@ -627,7 +627,7 @@ func TestWhoamiWarnsAboutAuthorEmailEnvironmentVariables(t *testing.T) {
 	t.Setenv("GIT_AUTHOR_EMAIL", "direnv@example.com")
 	out.Reset()
 
-	if err := Whoami(context.Background(), env, false); err != nil {
+	if err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: false}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -645,7 +645,7 @@ func TestDoctorChecksTheCurrentRepository(t *testing.T) {
 	runGit(t, w.repos["billing"], "config", "--local", "user.email", "local@example.com")
 	out.Reset()
 
-	if Doctor(context.Background(), env) {
+	if DoctorWith(context.Background(), env, DoctorOptions{}) {
 		t.Fatalf("doctor passed although this repository overrides the profile:\n%s", out.String())
 	}
 	if !strings.Contains(out.String(), "git config --local --unset user.email") {

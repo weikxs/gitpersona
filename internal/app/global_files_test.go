@@ -511,7 +511,7 @@ func TestAPlainRuleInTheXDGConfigIsTakenOverAndReportedAsNoLongerNeeded(t *testi
 		t.Errorf("a plain rule in the XDG file is taken over like any other:\n%s", cfg)
 	}
 	out.Reset()
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 	if !strings.Contains(out.String(), "remove it from ~/.config/git/config yourself") {
 		t.Errorf("doctor should say the XDG rule is no longer needed:\n%s", out.String())
 	}

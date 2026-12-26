@@ -9,7 +9,7 @@ import (
 
 func sayBye(t *testing.T, s *Server, cookie *http.Cookie) {
 	t.Helper()
-	r := request("POST", "/api/bye", map[string]string{"Origin": "http://" + addr, csrfHeader: s.CSRFToken()})
+	r := request("POST", "/api/bye", map[string]string{"Origin": "http://" + addr, csrfHeader: s.csrf})
 	r.AddCookie(cookie)
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, r)
@@ -70,5 +70,23 @@ func TestByeNeedsTheCSRFToken(t *testing.T) {
 	case <-done:
 		t.Fatal("a forged goodbye stopped the server")
 	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+func TestRequestsWithoutASessionDoNotKeepTheServerRunning(t *testing.T) {
+	s := newTestServer(t)
+	s.byeGrace = 50 * time.Millisecond
+	done := s.idleTimer()
+	cookie := login(t, s)
+
+	sayBye(t, s, cookie)
+	// Any local process or web page can reach the port, but without the
+	// session it must not cancel the goodbye.
+	s.ServeHTTP(httptest.NewRecorder(), request("GET", "/", nil))
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("a request without a session kept the server running")
 	}
 }

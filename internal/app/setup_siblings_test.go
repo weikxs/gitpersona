@@ -178,7 +178,7 @@ end
 	if got := env.ghSwitchers(); !slices.Equal(got, []string{"~/.config/fish/conf.d/gh-by-dir.fish"}) {
 		t.Errorf("ghSwitchers = %q", got)
 	}
-	_ = Doctor(context.Background(), env)
+	_ = DoctorWith(context.Background(), env, DoctorOptions{})
 	if strings.Contains(out.String(), "you already switch gh accounts") {
 		t.Errorf("without GitPersona's integration there is nothing to compare:\n%s", out.String())
 	}
@@ -186,7 +186,7 @@ end
 		t.Fatal(err)
 	}
 	out.Reset()
-	_ = Doctor(context.Background(), env)
+	_ = DoctorWith(context.Background(), env, DoctorOptions{})
 	if !strings.Contains(out.String(), "you already switch gh accounts in ~/.config/fish/conf.d/gh-by-dir.fish") {
 		t.Errorf("doctor should mention it:\n%s", out.String())
 	}
@@ -365,7 +365,7 @@ func TestDoctorMentionsARemoteRuleOnlyWhenRepositoriesMatchIt(t *testing.T) {
 		}
 		out.Reset()
 
-		_ = Doctor(context.Background(), env)
+		_ = DoctorWith(context.Background(), env, DoctorOptions{})
 
 		mentioned := strings.Contains(out.String(), "git@github-side")
 		if !gitHasRemoteConditions(t) {

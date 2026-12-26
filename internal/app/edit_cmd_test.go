@@ -182,7 +182,7 @@ func TestDoctorWarnsAboutPinsToMissingRepositories(t *testing.T) {
 	}
 	out.Reset()
 
-	ok := Doctor(context.Background(), env)
+	ok := DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if !ok || !strings.Contains(out.String(), "! pin ~/Projects/not-cloned-yet") {
 		t.Fatalf("doctor should warn (not fail) about a pin to a missing repository:\n%s", out.String())

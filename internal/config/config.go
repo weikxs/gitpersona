@@ -4,7 +4,6 @@
 package config
 
 import (
-	"bytes"
 	"errors"
 	"io/fs"
 	"os"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/weikxs/gitpersona/internal/fsutil"
 	"github.com/weikxs/gitpersona/internal/i18n"
 )
 
@@ -131,15 +129,6 @@ func Parse(data []byte) (Config, error) {
 		return Config{}, i18n.Errorf("unknown keys: %s", strings.Join(keys, ", "))
 	}
 	return withDefaults(cfg), nil
-}
-
-// Save encodes cfg and writes it atomically to path with private permissions.
-func Save(path string, cfg Config) error {
-	var buf bytes.Buffer
-	if err := toml.NewEncoder(&buf).Encode(cfg); err != nil {
-		return i18n.Errorf("encode configuration: %w", err)
-	}
-	return fsutil.WriteAtomic(path, buf.Bytes(), fsutil.FilePerm)
 }
 
 func withDefaults(cfg Config) Config {

@@ -293,7 +293,7 @@ func TestWhoamiExplainsTheChoice(t *testing.T) {
 	}
 	out.Reset()
 
-	if err := Whoami(context.Background(), env, false); err != nil {
+	if err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: false}); err != nil {
 		t.Fatalf("Whoami() error: %v", err)
 	}
 
@@ -316,7 +316,7 @@ func TestWhoamiJSONAndLocalOverrideWarning(t *testing.T) {
 	runGit(t, w.repos["billing"], "config", "--local", "user.email", "local@example.com")
 	out.Reset()
 
-	if err := Whoami(context.Background(), env, true); err != nil {
+	if err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -334,7 +334,7 @@ func TestWhoamiOutsideAnyRule(t *testing.T) {
 	mustWrite(t, filepath.Join(w.home, ".config", "gitpersona", "config.toml"), strings.Replace(demoConfig, "default = \"acme\"\n", "", 1), 0o600)
 	env, out := w.env(t, w.repos["scratch"])
 
-	if err := Whoami(context.Background(), env, false); err != nil {
+	if err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: false}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -347,7 +347,7 @@ func TestDoctorBeforeAndAfterApply(t *testing.T) {
 	w := newWorld(t)
 	env, out := w.env(t, w.home)
 
-	if ok := Doctor(context.Background(), env); ok {
+	if ok := DoctorWith(context.Background(), env, DoctorOptions{}); ok {
 		t.Fatalf("Doctor() passed before apply:\n%s", out.String())
 	}
 	if !strings.Contains(out.String(), "gitpersona apply") {
@@ -359,7 +359,7 @@ func TestDoctorBeforeAndAfterApply(t *testing.T) {
 	}
 	out.Reset()
 
-	if ok := Doctor(context.Background(), env); !ok {
+	if ok := DoctorWith(context.Background(), env, DoctorOptions{}); !ok {
 		t.Fatalf("Doctor() failed after apply:\n%s", out.String())
 	}
 	if strings.Contains(out.String(), "token-for-") {
@@ -373,7 +373,7 @@ func TestDoctorReportsAccountWithoutToken(t *testing.T) {
 		strings.Replace(demoConfig, `account = "acme-alex"`, `account = ""`, 1), 0o600)
 	env, out := w.env(t, w.home)
 
-	if ok := Doctor(context.Background(), env); ok {
+	if ok := DoctorWith(context.Background(), env, DoctorOptions{}); ok {
 		t.Fatalf("Doctor() passed with an invalid profile:\n%s", out.String())
 	}
 }

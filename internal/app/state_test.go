@@ -48,10 +48,11 @@ func TestPreviewListsDiffsWithoutWriting(t *testing.T) {
 	w := newWorld(t)
 	env, _ := w.env(t, w.home)
 
-	changes, err := Preview(context.Background(), env)
+	plan, err := PreviewPlan(context.Background(), env)
+	changes := plan.Changes
 
 	if err != nil || len(changes) < 5 {
-		t.Fatalf("Preview() = %+v, %v", changes, err)
+		t.Fatalf("PreviewPlan() = %+v, %v", changes, err)
 	}
 	var gitconfig FileChange
 	for _, c := range changes {
@@ -63,6 +64,6 @@ func TestPreviewListsDiffsWithoutWriting(t *testing.T) {
 		t.Fatalf("~/.gitconfig preview = %+v", gitconfig)
 	}
 	if _, err := os.Stat(filepath.Join(w.home, ".gitconfig")); !os.IsNotExist(err) {
-		t.Fatal("Preview() wrote a file")
+		t.Fatal("PreviewPlan() wrote a file")
 	}
 }

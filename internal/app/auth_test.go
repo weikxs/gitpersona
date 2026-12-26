@@ -151,11 +151,11 @@ func TestURLMatchesLikeGit(t *testing.T) {
 		"http://git.demo.example":          false,
 		"https://other.demo.example.extra": false,
 	} {
-		if got := urlMatches(pattern, "git.demo.example", "alice"); got != want {
-			t.Errorf("urlMatches(%q) = %v, want %v", pattern, got, want)
+		if got := urlMatch(pattern, "git.demo.example", "alice", false); got != want {
+			t.Errorf("urlMatch(%q) = %v, want %v", pattern, got, want)
 		}
 	}
-	if !urlMatches("https://git.demo.example:8443", "git.demo.example:8443", "alice") || !urlMatches("https://[::1]:8443", "[::1]:8443", "alice") {
+	if !urlMatch("https://git.demo.example:8443", "git.demo.example:8443", "alice", false) || !urlMatch("https://[::1]:8443", "[::1]:8443", "alice", false) {
 		t.Error("the same port matches, IPv6 included")
 	}
 }
@@ -183,7 +183,7 @@ func TestDoctorWithoutAnyHelperSaysSo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_ = Doctor(context.Background(), env)
+	_ = DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if !strings.Contains(out.String(), "no credential helper would keep the token for gitlab.globex.example") ||
 		strings.Contains(out.String(), "(cache)") {
@@ -199,7 +199,7 @@ func TestDoctorFindsHelpersForAWildcardURLAndWarnsAboutCache(t *testing.T) {
 	}
 	appendConfig(t, w, "[credential \"https://*.globex.example\"]\n\thelper = /tmp/demo/git-credential-demo\n")
 
-	_ = Doctor(context.Background(), env)
+	_ = DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if !strings.Contains(out.String(), "credentials for globex-alex on gitlab.globex.example come from /tmp/demo/git-credential-demo") {
 		t.Errorf("doctor should find the helper set for *.globex.example:\n%s", out.String())
@@ -207,7 +207,7 @@ func TestDoctorFindsHelpersForAWildcardURLAndWarnsAboutCache(t *testing.T) {
 	out.Reset()
 	appendConfig(t, w, "[credential]\n\thelper =\n\thelper = cache\n")
 
-	_ = Doctor(context.Background(), env)
+	_ = DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if !strings.Contains(out.String(), "(cache) forgets tokens after a while") {
 		t.Errorf("doctor should warn about the cache helper:\n%s", out.String())
@@ -261,7 +261,7 @@ func TestAHelperForOneUserIsNotWhatAPushUses(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "no credential helper would keep the token") {
 		t.Errorf("auth login with a helper only for the user = %v", err)
 	}
-	_ = Doctor(context.Background(), env)
+	_ = DoctorWith(context.Background(), env, DoctorOptions{})
 	if !strings.Contains(out.String(), "profile globex: no credential helper") {
 		t.Errorf("doctor:\n%s", out.String())
 	}
@@ -330,10 +330,10 @@ func TestAuthLoginRefusesHelpersAPushDoesNotAsk(t *testing.T) {
 }
 
 func TestURLMatchesNormalizesPortsAsGitDoes(t *testing.T) {
-	if !urlMatches("https://git.demo.example:08443", "git.demo.example:8443", "") {
+	if !urlMatch("https://git.demo.example:08443", "git.demo.example:8443", "", false) {
 		t.Error("leading zeros in a port do not count")
 	}
-	if urlMatches("https://[git.demo.example]:8443", "git.demo.example:8443", "") {
+	if urlMatch("https://[git.demo.example]:8443", "git.demo.example:8443", "", false) {
 		t.Error("a host name in brackets is not a host")
 	}
 }
@@ -383,7 +383,7 @@ func TestATokenPerRepositoryIsRefused(t *testing.T) {
 	env.Stdin = strings.NewReader("demo-token\n")
 
 	err := AuthLogin(context.Background(), env, AuthOptions{Profile: "globex"})
-	_ = Doctor(context.Background(), env)
+	_ = DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if err == nil || !strings.Contains(err.Error(), "credential.useHttpPath is on for gitlab.globex.example") {
 		t.Errorf("auth login with useHttpPath = %v", err)
@@ -408,10 +408,10 @@ func TestAuthStatusTellsInvalidProfilesFromMissingTokens(t *testing.T) {
 }
 
 func TestURLMatchesKnowsOnlyStarAndDecodesUsers(t *testing.T) {
-	if urlMatches("https://g?t.demo.example", "git.demo.example", "") || urlMatches("https://[gh]it.demo.example", "git.demo.example", "") {
+	if urlMatch("https://g?t.demo.example", "git.demo.example", "", false) || urlMatch("https://[gh]it.demo.example", "git.demo.example", "", false) {
 		t.Error("Git knows only * in host names")
 	}
-	if !urlMatches("https://g*t.demo.example", "git.demo.example", "") || !urlMatches("https://al%69ce@git.demo.example", "git.demo.example", "alice") {
+	if !urlMatch("https://g*t.demo.example", "git.demo.example", "", false) || !urlMatch("https://al%69ce@git.demo.example", "git.demo.example", "alice", false) {
 		t.Error("* within a label, and a percent-escaped user, match")
 	}
 }

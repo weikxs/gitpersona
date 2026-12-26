@@ -105,7 +105,7 @@ func TestDoctorConfirmsGHGoesThroughGitPersonaWhenThePathFindsItsEntry(t *testin
 	}
 	out.Reset()
 
-	Doctor(ctx, env)
+	DoctorWith(ctx, env, DoctorOptions{})
 
 	if !strings.Contains(out.String(), "gh in the shell that started gitpersona goes through GitPersona") {
 		t.Errorf("doctor should confirm the routing:\n%s", out.String())

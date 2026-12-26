@@ -94,7 +94,7 @@ func TestPathsTheConfigurationCannotExpandAreSkippedByTheChecks(t *testing.T) {
 	mustWrite(t, filepath.Join(w.home, ".config", "gitpersona", "config.toml"), cfg, 0o600)
 	env, out := w.env(t, w.home)
 
-	ok := Doctor(context.Background(), env)
+	ok := DoctorWith(context.Background(), env, DoctorOptions{})
 	sshErr := CheckSSH(context.Background(), env, CheckSSHOptions{Profile: "acme"})
 
 	if ok {

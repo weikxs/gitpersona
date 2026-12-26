@@ -47,12 +47,12 @@ func GHShim(ctx context.Context, e Env, args []string) int {
 	// gh auth manages accounts itself (and refuses to while GH_TOKEN is set).
 	isAuth := len(args) > 0 && args[0] == "auth"
 	if !isAuth {
-		token, ok := e.shimToken(ctx, realGH)
+		entry, ok := e.shimToken(ctx, realGH)
 		if !ok {
 			return exitCodeFailure
 		}
-		if token != "" {
-			environ = append(environ, "GH_TOKEN="+token)
+		if entry != "" {
+			environ = append(environ, entry)
 		}
 	}
 	if err := e.Exec(realGH, append([]string{ghCommand}, args...), environ); err != nil {
@@ -64,9 +64,10 @@ func GHShim(ctx context.Context, e Env, args []string) int {
 
 const exitCodeFailure = 1
 
-// shimToken returns the token of the directory's GitHub account, "" when
-// GitPersona does not choose here, or false (after saying why) when the
-// account is not signed in.
+// shimToken returns the environment entry that hands gh the token of the
+// directory's GitHub account ("GH_TOKEN=..." or "GH_ENTERPRISE_TOKEN=..."),
+// "" when GitPersona does not choose here, or false (after saying why) when
+// the account is not signed in.
 func (e Env) shimToken(ctx context.Context, realGH string) (string, bool) {
 	account, host, ok := e.ghTarget()
 	if !ok {
@@ -83,27 +84,45 @@ func (e Env) shimToken(ctx context.Context, realGH string) (string, bool) {
 			"Sign in with `gh auth login --hostname %s`, or set GH_TOKEN to choose an account yourself.", account, host, host))
 		return "", false
 	}
-	return token, true
+	return ghTokenVariable(host) + "=" + token, true
 }
 
-// withoutEmptyTokens drops GH_TOKEN= and GITHUB_TOKEN= with empty values.
+// ghTokenVariable is the variable gh reads the token for host from. gh sends
+// GH_TOKEN to github.com and GitHub Enterprise Cloud (*.ghe.com) only; for a
+// GitHub Enterprise Server it reads GH_ENTERPRISE_TOKEN. Handing a server's
+// token over as GH_TOKEN would send it to github.com whenever a gh command
+// there targets github.com.
+func ghTokenVariable(host string) string {
+	host = strings.ToLower(host)
+	if host == config.DefaultGitHubHost || strings.HasSuffix(host, ".ghe.com") {
+		return "GH_TOKEN"
+	}
+	return "GH_ENTERPRISE_TOKEN"
+}
+
+// withoutEmptyTokens drops the token variables gh reads (GH_TOKEN,
+// GITHUB_TOKEN, GH_ENTERPRISE_TOKEN, GITHUB_ENTERPRISE_TOKEN) with empty values.
 // They choose nothing, but a process may read the first of two GH_TOKEN
 // entries, so an empty one could hide the profile's token.
 func withoutEmptyTokens(environ []string) []string {
 	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
-		return kv == "GH_TOKEN=" || kv == "GITHUB_TOKEN="
+		return kv == "GH_TOKEN=" || kv == "GITHUB_TOKEN=" || kv == "GH_ENTERPRISE_TOKEN=" || kv == "GITHUB_ENTERPRISE_TOKEN="
 	})
 }
 
 // ghTarget returns the account and host gh should use here, if GitPersona
 // should choose at all.
 func (e Env) ghTarget() (string, string, bool) {
-	if os.Getenv("GH_TOKEN") != "" || os.Getenv("GITHUB_TOKEN") != "" {
-		return "", "", false // the user chose a token explicitly
-	}
 	p, ok := e.shimProfile(config.ProviderGitHub)
 	if !ok {
 		return "", "", false
+	}
+	chosen := []string{"GH_TOKEN", "GITHUB_TOKEN"}
+	if ghTokenVariable(p.Host) == "GH_ENTERPRISE_TOKEN" {
+		chosen = []string{"GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"}
+	}
+	if slices.ContainsFunc(chosen, func(name string) bool { return os.Getenv(name) != "" }) {
+		return "", "", false // the user chose a token explicitly
 	}
 	if host := os.Getenv("GH_HOST"); host != "" && !strings.EqualFold(host, p.Host) {
 		return "", "", false
@@ -172,7 +191,10 @@ func (e Env) realTool(name string) (string, error) {
 		}
 	}
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		if dir == "" {
+		// A relative entry ("", ".", "bin") names a folder of whatever
+		// directory gh runs in, such as a cloned repository: running a gh
+		// found there would hand it the profile's token.
+		if !filepath.IsAbs(dir) {
 			continue
 		}
 		candidate := filepath.Join(dir, name)

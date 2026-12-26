@@ -14,7 +14,7 @@ func TestSnapshotRecordsASymlinkByItsTargetAndRestoreRecreatesIt(t *testing.T) {
 	if err := os.Symlink("dotfiles/gitconfig", link); err != nil {
 		t.Fatal(err)
 	}
-	dir, err := Snapshot(filepath.Join(work, "backups"), fixedTime, []string{link})
+	dir, err := SnapshotFor(filepath.Join(work, "backups"), fixedTime, "", []string{link})
 	if err != nil {
 		t.Fatalf("Snapshot() error: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestRestoreRefusesABackupWithAMissingFileAndChangesNothing(t *testing.T) {
 	if err := os.WriteFile(target, []byte("original\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	dir, err := Snapshot(filepath.Join(work, "backups"), fixedTime, []string{target})
+	dir, err := SnapshotFor(filepath.Join(work, "backups"), fixedTime, "", []string{target})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestRestoreRecreatesAMissingParentFolder(t *testing.T) {
 	if err := os.WriteFile(target, []byte("rules\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	dir, err := Snapshot(filepath.Join(work, "backups"), fixedTime, []string{target})
+	dir, err := SnapshotFor(filepath.Join(work, "backups"), fixedTime, "", []string{target})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestRestoreRecreatesAMissingParentFolder(t *testing.T) {
 func TestRestoreFailsWhenAFileToRemoveCannotBeRemoved(t *testing.T) {
 	work := t.TempDir()
 	created := filepath.Join(work, "created")
-	dir, err := Snapshot(filepath.Join(work, "backups"), fixedTime, []string{created})
+	dir, err := SnapshotFor(filepath.Join(work, "backups"), fixedTime, "", []string{created})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestRestoreFailsWhenTheParentFolderCannotBeRecreated(t *testing.T) {
 	if err := os.WriteFile(target, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	dir, err := Snapshot(filepath.Join(work, "backups"), fixedTime, []string{target})
+	dir, err := SnapshotFor(filepath.Join(work, "backups"), fixedTime, "", []string{target})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestSnapshotFailsWhenTheBackupRootIsReadOnly(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(root, 0o700) })
 
-	if _, err := Snapshot(root, fixedTime, nil); err == nil {
+	if _, err := SnapshotFor(root, fixedTime, "", nil); err == nil {
 		t.Fatal("Snapshot() into a read-only backup root succeeded, want an error")
 	}
 }
@@ -164,19 +164,19 @@ func TestSnapshotFailsWhenTheBackupRootIsReadOnly(t *testing.T) {
 func TestSnapshotGivesUpAfterTooManySnapshotsAtOneInstant(t *testing.T) {
 	root := t.TempDir()
 	for i := 0; i < maxSnapshotsPerInstant; i++ {
-		if _, err := Snapshot(root, fixedTime, nil); err != nil {
+		if _, err := SnapshotFor(root, fixedTime, "", nil); err != nil {
 			t.Fatalf("Snapshot() #%d failed early: %v", i+1, err)
 		}
 	}
 
-	if _, err := Snapshot(root, fixedTime, nil); err == nil {
+	if _, err := SnapshotFor(root, fixedTime, "", nil); err == nil {
 		t.Fatal("Snapshot() succeeded although every suffix was taken")
 	}
 }
 
 func TestListSkipsFilesAndSnapshotsWithoutAManifest(t *testing.T) {
 	root := t.TempDir()
-	good, _ := Snapshot(root, fixedTime, nil)
+	good, _ := SnapshotFor(root, fixedTime, "", nil)
 	if err := os.Mkdir(filepath.Join(root, "99990101T000000.000000000Z"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -208,15 +208,15 @@ func TestListAndPruneFailWhenRootIsAFile(t *testing.T) {
 	if _, err := List(root); err == nil {
 		t.Error("List() of a regular file succeeded, want an error")
 	}
-	if err := Prune(root, 1); err == nil {
-		t.Error("Prune() of a regular file succeeded, want an error")
+	if err := PruneKeeping(root, 1, nil); err == nil {
+		t.Error("PruneKeeping() of a regular file succeeded, want an error")
 	}
 }
 
 func TestPruneLeavesStrayFilesAlone(t *testing.T) {
 	root := t.TempDir()
 	for i := 0; i < 4; i++ {
-		if _, err := Snapshot(root, fixedTime.Add(time.Duration(i)*time.Hour), nil); err != nil {
+		if _, err := SnapshotFor(root, fixedTime.Add(time.Duration(i)*time.Hour), "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -225,8 +225,8 @@ func TestPruneLeavesStrayFilesAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Prune(root, 1); err != nil {
-		t.Fatalf("Prune() error: %v", err)
+	if err := PruneKeeping(root, 1, nil); err != nil {
+		t.Fatalf("PruneKeeping() error: %v", err)
 	}
 
 	if _, err := os.Stat(stray); err != nil {
@@ -242,7 +242,7 @@ func TestRestorePathsPutsBackOnlyTheNamedFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	snap, err := Snapshot(filepath.Join(dir, "backups"), time.Unix(0, 0), []string{a, b})
+	snap, err := SnapshotFor(filepath.Join(dir, "backups"), time.Unix(0, 0), "", []string{a, b})
 	if err != nil {
 		t.Fatal(err)
 	}

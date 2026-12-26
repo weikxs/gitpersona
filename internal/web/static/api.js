@@ -1,11 +1,10 @@
 import { lang, t } from "./i18n.js";
 
-// Calls the local GitPersona API. Every change carries the page's CSRF token;
-// the browser adds the Origin header, which the server also checks.
+// Calls the local GitPersona API. Every request carries the page's CSRF
+// token, reads included; for changes the browser also adds the Origin header,
+// which the server checks too.
 
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content ?? "";
-
-
 
 export class ApiError extends Error {
   constructor(message, log = "") {
@@ -18,10 +17,11 @@ export class ApiError extends Error {
 // request returns {data, log} or throws ApiError with the server's message.
 export async function request(method, path, body) {
   // GitPersona answers in the page's language (health checks, findings, errors).
-  const init = { method, headers: { "X-GitPersona-Lang": lang() }, credentials: "same-origin" };
-  if (method !== "GET") {
-    init.headers["X-GitPersona-CSRF"] = csrfToken;
-  }
+  const init = {
+    method,
+    headers: { "X-GitPersona-Lang": lang(), "X-GitPersona-CSRF": csrfToken },
+    credentials: "same-origin",
+  };
   if (body !== undefined) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);

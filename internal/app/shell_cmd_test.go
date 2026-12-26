@@ -104,7 +104,7 @@ func TestDoctorChecksShellIntegrationOfTheLoginShell(t *testing.T) {
 	}
 	out.Reset()
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 	if !strings.Contains(out.String(), "! zsh integration is not installed") {
 		t.Fatalf("doctor should warn that the login shell lacks the integration:\n%s", out.String())
 	}
@@ -113,7 +113,7 @@ func TestDoctorChecksShellIntegrationOfTheLoginShell(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 	if !strings.Contains(out.String(), "✓ zsh integration is installed") {
 		t.Fatalf("doctor after install-shell:\n%s", out.String())
 	}
@@ -218,7 +218,7 @@ func TestDoctorWarnsWhenTheCurrentShellLacksTheIntegration(t *testing.T) {
 	}
 	out.Reset()
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if !strings.Contains(out.String(), "✓ fish integration is installed") || !strings.Contains(out.String(), "! you are using zsh right now") {
 		t.Fatalf("doctor should cover the default and the current shell:\n%s", out.String())
@@ -361,7 +361,7 @@ func TestDoctorWarnsWhenGHIsNotRoutedThroughGitPersona(t *testing.T) {
 	}
 	out.Reset()
 
-	Doctor(context.Background(), env) // PATH still finds the fake gh before the shim
+	DoctorWith(context.Background(), env, DoctorOptions{}) // PATH still finds the fake gh before the shim
 
 	if !strings.Contains(out.String(), "! gh in the shell that started gitpersona is not GitPersona's") {
 		t.Fatalf("doctor should notice that gh bypasses the shim:\n%s", out.String())

@@ -1,13 +1,27 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/BurntSushi/toml"
+
+	"github.com/weikxs/gitpersona/internal/fsutil"
 )
+
+// save writes cfg as TOML, so tests can check that Load reads it back.
+func save(path string, cfg Config) error {
+	var buf bytes.Buffer
+	if err := toml.NewEncoder(&buf).Encode(cfg); err != nil {
+		return err
+	}
+	return fsutil.WriteAtomic(path, buf.Bytes(), fsutil.FilePerm)
+}
 
 const home = "/tmp/home"
 
@@ -71,12 +85,12 @@ func TestSaveRoundTripsWithPrivateMode(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "gitpersona", "config.toml")
 
-	if err := Save(path, original); err != nil {
-		t.Fatalf("Save() error: %v", err)
+	if err := save(path, original); err != nil {
+		t.Fatalf("save() error: %v", err)
 	}
 	reloaded, err := Load(path)
 	if err != nil {
-		t.Fatalf("Load() after Save() error: %v", err)
+		t.Fatalf("Load() after save() error: %v", err)
 	}
 
 	if !reflect.DeepEqual(original, reloaded) {
@@ -210,17 +224,6 @@ func TestValidateAcceptsGPGKeyIDs(t *testing.T) {
 
 	if err := cfg.Validate(home, false); err != nil {
 		t.Fatalf("Validate() = %v, want GPG key IDs to be accepted as-is", err)
-	}
-}
-
-func TestSaveFailsWhenDirectoryCannotBeCreated(t *testing.T) {
-	blocker := filepath.Join(t.TempDir(), "file")
-	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := Save(filepath.Join(blocker, "config.toml"), Config{Version: CurrentVersion}); err == nil {
-		t.Fatal("Save() under a regular file succeeded, want an error")
 	}
 }
 

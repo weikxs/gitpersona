@@ -17,7 +17,7 @@ func TestBackupFailureIsChineseAndKeepsItsCause(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := Snapshot(filepath.Join(blocker, "backups"), fixedTime, nil)
+	_, err := SnapshotFor(filepath.Join(blocker, "backups"), fixedTime, "", nil)
 
 	var pathErr *fs.PathError
 	if !errors.As(err, &pathErr) {

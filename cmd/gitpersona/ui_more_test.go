@@ -104,19 +104,15 @@ func TestLockUIFailsWhenTheLockCannotBeCreated(t *testing.T) {
 	}
 }
 
-func TestALockThatCannotBeReadIsReplaced(t *testing.T) {
+func TestAFolderWhereTheLockShouldBeIsReported(t *testing.T) {
 	dir := t.TempDir()
-	// An empty folder where the lock file should be: it exists but has no owner to read.
 	if err := os.Mkdir(filepath.Join(dir, uiLockName), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
-	release, err := lockUI(dir)
-
-	if err != nil {
-		t.Fatalf("lockUI() = %v, want the unreadable lock replaced", err)
+	if _, err := lockUI(dir); err == nil {
+		t.Fatal("lockUI() with a folder in place of the lock succeeded, want an error")
 	}
-	release()
 }
 
 func TestTheBrowserOpenerIsWaitedFor(t *testing.T) {

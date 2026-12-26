@@ -111,12 +111,6 @@ type FileChange struct {
 	Diff   string `json:"diff"`
 }
 
-// Preview returns the changes apply would make, without writing anything.
-func Preview(ctx context.Context, e Env) ([]FileChange, error) {
-	p, err := PreviewPlan(ctx, e)
-	return p.Changes, err
-}
-
 // Plan is a preview with the hash that ApplyOptions.Plan takes, so apply
 // writes exactly what was reviewed.
 type Plan struct {
@@ -124,7 +118,8 @@ type Plan struct {
 	Hash    string       `json:"plan"`
 }
 
-// PreviewPlan is Preview with the plan's hash.
+// PreviewPlan returns the changes apply would make, without writing
+// anything, and the plan's hash.
 func PreviewPlan(ctx context.Context, e Env) (Plan, error) {
 	changes, err := planApply(ctx, e)
 	if err != nil {

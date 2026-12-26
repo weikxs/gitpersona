@@ -58,7 +58,7 @@ func TestWhoamiSaysWhenGitCannotReadTheRepositorysSettings(t *testing.T) {
 		return provider.ExecRunner(ctx, name, args...)
 	}
 
-	err := Whoami(context.Background(), env, false)
+	err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: false})
 
 	report, _ := WhoamiReportFor(context.Background(), env)
 	if err != nil || report.ConfigError == "" || report.Consistent || !report.InRepository {
