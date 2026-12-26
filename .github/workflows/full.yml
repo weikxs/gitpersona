@@ -1,7 +1,7 @@
 name: Full
 
 # The runs a pull request leaves out, on demand (Actions >
-# Full > Run workflow): the tests on Intel Macs and Linux arm64, and
+# Full > Run workflow): the tests on Linux arm64, and
 # install.sh against the latest release on every system it supports. With a
 # version, it also builds that release's four packages from this commit (as
 # the release will, without publishing) and installs and runs each one on its
@@ -28,9 +28,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Intel Macs and Linux on both CPUs. Apple silicon is covered by the
-        # install.sh and package install jobs, which run the binary there.
-        os: [macos-15-intel, ubuntu-latest, ubuntu-24.04-arm]
+        # Linux on both CPUs. The only Mac build is Apple silicon; the
+        # install.sh and package install jobs run that binary on a Mac.
+        os: [ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
