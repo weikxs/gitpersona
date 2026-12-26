@@ -61,10 +61,10 @@ parse_args() {
 		esac
 	done
 	case "$version" in
-	"" | v[0-9]*.[0-9]*.[0-9]*) ;;
-	[0-9]*.[0-9]*.[0-9]*) version="v$version" ;;
-	*) fail "not a release tag: $version (expected something like v0.1.0)" ;;
+	"" | v*) ;;
+	*) version="v$version" ;;
 	esac
+	[ -z "$version" ] || is_tag "$version" || fail "not a release tag: $version (expected something like v0.1.0)"
 }
 
 detect_platform() {
@@ -85,11 +85,23 @@ detect_platform() {
 	fi
 }
 
+# is_tag TAG succeeds for a release tag such as v0.1.0 or v0.2.0-rc.1, and
+# nothing else: the tag becomes part of URLs and file names.
+is_tag() {
+	case "$1" in *[!0-9A-Za-z.-]*) return 1 ;; esac # one line, no / or $
+	printf '%s\n' "$1" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
+}
+
 detect_tools() {
 	if command -v curl >/dev/null 2>&1; then
 		downloader=curl
 	elif command -v wget >/dev/null 2>&1; then
 		downloader=wget
+		# Never follow a redirect to plain http; BusyBox wget lacks the option.
+		wget_https=""
+		if wget --help 2>&1 | grep -q -- '--https-only'; then
+			wget_https="--https-only"
+		fi
 	else
 		fail "curl or wget is needed to download GitPersona"
 	fi
@@ -108,7 +120,8 @@ download() {
 	if [ "$downloader" = curl ]; then
 		curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$2" "$1"
 	else
-		wget -q -O "$2" "$1"
+		# shellcheck disable=SC2086 # wget_https is empty or one option
+		wget -q $wget_https -O "$2" "$1"
 	fi
 }
 
@@ -118,13 +131,12 @@ latest_version() {
 	if [ "$downloader" = curl ]; then
 		url=$(curl --proto '=https' --tlsv1.2 -fsSLI -o /dev/null -w '%{url_effective}' "$BASE_URL/latest")
 	else
-		url=$(wget -S --spider "$BASE_URL/latest" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1 | tr -d '\r')
+		# shellcheck disable=SC2086 # wget_https is empty or one option
+		url=$(wget -S --spider $wget_https "$BASE_URL/latest" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1 | tr -d '\r')
 	fi
 	tag="${url##*/}"
-	case "$tag" in
-	v[0-9]*.[0-9]*.[0-9]*) printf '%s\n' "$tag" ;;
-	*) fail "could not find the latest release at $BASE_URL/latest" ;;
-	esac
+	is_tag "$tag" || fail "could not find the latest release at $BASE_URL/latest"
+	printf '%s\n' "$tag"
 }
 
 choose_dir() {

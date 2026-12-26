@@ -125,27 +125,54 @@ func (g *greeter) ask(ctx context.Context, alias, command string) sshGreeting {
 	return g.answer[key]
 }
 
+// sshValueFlags are the ssh options that take a value as the next word.
+const sshValueFlags = "BbcDEeFIiJLlmOoPpQRSWw"
+
+// sshSafeOptions are the -o settings sshCommandArgs passes on, lower case:
+// the ones that choose the key and account. Others, such as ProxyCommand or
+// LocalCommand, could run a command from a repository's configuration.
+var sshSafeOptions = []string{"identityfile", "identitiesonly", "port", "user"}
+
 // sshCommandArgs keeps the options of an ssh command line ("ssh -i key -o
-// IdentitiesOnly=yes"): the program itself and anything after a host are
-// not passed on.
+// IdentitiesOnly=yes") that choose which key and account a push uses: -i,
+// -p, -l, -v and the -o settings in sshSafeOptions. The program itself,
+// every other option (-F, -J, ProxyCommand, ...) and anything after a host
+// are not passed on: verify must never run what a repository's
+// core.sshCommand could smuggle into ssh.
 func sshCommandArgs(command string) []string {
 	words := discover.ShellWords(command)
-	if len(words) == 0 {
-		return nil
-	}
 	var args []string
 	for i := 1; i < len(words); i++ {
 		w := words[i]
-		if !strings.HasPrefix(w, "-") {
+		if len(w) < 2 || w[0] != '-' {
 			break
 		}
-		args = append(args, w)
-		if (w == "-i" || w == "-o" || w == "-F" || w == "-p" || w == "-l") && i+1 < len(words) {
+		flag, value := w[:2], w[2:]
+		if value == "" && strings.ContainsRune(sshValueFlags, rune(w[1])) {
+			if i+1 >= len(words) {
+				break
+			}
 			i++
-			args = append(args, words[i])
+			value = words[i]
+		}
+		switch {
+		case flag == "-v" && value == "":
+			args = append(args, flag)
+		case flag == "-i" || flag == "-p" || flag == "-l":
+			args = append(args, flag, value)
+		case flag == "-o" && sshSafeOption(value):
+			args = append(args, flag, value)
 		}
 	}
 	return args
+}
+
+// sshSafeOption reports whether an -o value ("Key=value" or "Key value") sets
+// one of sshSafeOptions.
+func sshSafeOption(value string) bool {
+	name, _, _ := strings.Cut(strings.TrimSpace(value), "=")
+	name, _, _ = strings.Cut(name, " ")
+	return slices.Contains(sshSafeOptions, strings.ToLower(name))
 }
 
 // flagSharedConnections marks the SSH remotes whose pushes can reuse a

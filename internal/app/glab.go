@@ -47,7 +47,7 @@ func GlabShim(ctx context.Context, e Env, args []string) int {
 		fmt.Fprintln(e.Stderr, e.tr("gitpersona: %v; install it from https://gitlab.com/gitlab-org/cli", err))
 		return exitCodeFailure
 	}
-	environ := os.Environ()
+	environ := withoutEmptyGlabVars(os.Environ())
 	isAuth := len(args) > 0 && args[0] == "auth"
 	if p, ok := e.glabTarget(); ok && !isAuth {
 		token, err := e.profileToken(ctx, p)
@@ -66,6 +66,17 @@ func GlabShim(ctx context.Context, e Env, args []string) int {
 		return exitCodeFailure
 	}
 	return 0
+}
+
+// withoutEmptyGlabVars drops the token and host variables glab reads when
+// their values are empty. They choose nothing, but glab reads the first of two
+// entries, so an empty one would hide the profile's token or host.
+func withoutEmptyGlabVars(environ []string) []string {
+	names := append(slices.Clone(glabEnvTokens), "GITLAB_HOST", "GITLAB_URI", "GL_HOST")
+	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
+		name, value, _ := strings.Cut(kv, "=")
+		return value == "" && slices.Contains(names, name)
+	})
 }
 
 // bareHost returns the host of a value such as gitlab.com,

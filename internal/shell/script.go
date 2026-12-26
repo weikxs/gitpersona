@@ -26,6 +26,10 @@ const GenerationFile = "generation"
 // a subshell and cannot keep the answer; the tide item and the Powerlevel10k
 // segment call it directly.
 func Script(k Kind, binDir string) string {
+	quote := quotePOSIX
+	if k == Fish {
+		quote = quoteFish
+	}
 	dir := quote(binDir)
 	gen := quote(filepath.Join(filepath.Dir(binDir), GenerationFile))
 	switch k {
@@ -133,8 +137,16 @@ gitpersona_prompt() {
 	}
 }
 
-// quote quotes a path for fish, zsh and bash. All three accept single quotes,
-// and an embedded single quote is written by closing, escaping and reopening.
-func quote(s string) string {
+// quotePOSIX quotes a path for zsh and bash: inside single quotes nothing is
+// special, and an embedded single quote is written by closing, escaping and
+// reopening.
+func quotePOSIX(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// quoteFish quotes a path for fish, where a backslash inside single quotes
+// still escapes a backslash or a single quote.
+func quoteFish(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	return "'" + strings.ReplaceAll(s, "'", `\'`) + "'"
 }
