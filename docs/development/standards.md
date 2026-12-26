@@ -205,13 +205,16 @@ CI) and review.
 - Every user-visible change adds a line under **Unreleased** in `CHANGELOG.md` (Added / Changed / Deprecated /
   Removed / Fixed / Security), in the user's words. Internal refactors and dependency bumps without user impact
   get no entry; a bump that fixes a vulnerability users were exposed to does.
-- **Release notes** are product communication, one file per release in `.github/release-notes/vX.Y.Z.md`, in the
-  layout of `.github/release-notes/TEMPLATE.md`. Draft with `scripts/release-notes.sh vX.Y.Z`, then write the TODO
-  parts. `CHANGELOG.md` stays the complete engineering record.
-- **Release:** move Unreleased entries to a new version section, write the release notes, then tag `vX.Y.Z` on
-  `main` and push the tag. The release workflow stops when the notes are missing or unfinished, runs the checks,
-  builds the macOS and Linux archives and packages, publishes them with checksums and the notes, and updates the
-  Homebrew tap. After a release, verify the release page, a download against `checksums.txt`, the install script
+- **Release notes** are short, one file per release in `.github/release-notes/vX.Y.Z.md`, in the layout of
+  `.github/release-notes/TEMPLATE.md`: one sentence, the download table (each package linked, the system it is for,
+  how to install it), what to do before upgrading, a few one-line bullets of what is new. No preamble and nothing
+  said twice. Draft with `scripts/release-notes.sh vX.Y.Z`, then write the TODO parts. `CHANGELOG.md` stays the
+  complete engineering record.
+- **Release:** move Unreleased entries to a new version section, write the release notes, run Full with the
+  version on the commit to tag (it builds the four packages and installs and runs each on its system), then tag
+  `vX.Y.Z` on that commit and push the tag. The release workflow stops when the notes are missing or unfinished,
+  runs the checks, builds the four packages, publishes them with checksums and the notes, and updates the Homebrew
+  tap. After a release, verify the release page, a download against `checksums.txt`, the install script
   and the tap.
 
 ## 12. Documentation
