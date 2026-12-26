@@ -88,8 +88,14 @@ func startBrowser(t *testing.T) *browser {
 	if chrome == "" {
 		t.Skip("no Chrome or Chromium found; set GITPERSONA_CHROME")
 	}
+	profile, err := os.MkdirTemp("", "chrome-profile-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Registered before Chrome is started, so it runs after Chrome is stopped.
+	t.Cleanup(func() { removeProfile(t, profile) })
 	args := []string{"--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-		"--remote-debugging-port=0", "--user-data-dir=" + t.TempDir(), "about:blank"}
+		"--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"}
 	if os.Getuid() == 0 {
 		args = append(args, "--no-sandbox") // Chrome refuses to run its sandbox as root (CI containers)
 	}
@@ -144,6 +150,29 @@ func startBrowser(t *testing.T) *browser {
 		window.__csp = [];
 		document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(e.violatedDirective + " " + e.blockedURI));`})
 	return b
+}
+
+// profileRemoveTimeout bounds how long removeProfile waits for Chrome's
+// helper processes, which can still write to the profile for a moment after
+// the main process has exited.
+const profileRemoveTimeout = 10 * time.Second
+
+// removeProfile deletes Chrome's profile directory, retrying while Chrome's
+// helper processes finish writing to it.
+func removeProfile(t *testing.T, dir string) {
+	t.Helper()
+	deadline := time.Now().Add(profileRemoveTimeout)
+	for {
+		err := os.RemoveAll(dir)
+		if err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Errorf("remove Chrome profile: %v", err)
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 func pageTarget(t *testing.T, host string) string {
