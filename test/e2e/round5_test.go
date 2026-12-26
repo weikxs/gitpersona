@@ -37,6 +37,8 @@ func TestSetupStepsFollowBrowserHistoryAndOfferNoDefault(t *testing.T) {
 
 	// R5-07: an absolute path is compared like the ~/ form.
 	addDir := func(dir string) {
+		// The step's heading can show before its folder list does, after a reload in particular.
+		b.waitFor("a folder input", `document.querySelector("#view fieldset input[type=text]") !== null`)
 		b.eval(`const input = [...document.querySelectorAll("#view fieldset input[type=text]")].pop();
 			input.value = "`+dir+`";
 			input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));`, nil)
