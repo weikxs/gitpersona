@@ -20,7 +20,7 @@ func (w *apiWorld) callRaw(t *testing.T, method, path, body string) envelope {
 		t.Fatal(err)
 	}
 	req.Header.Set("Origin", w.ts.URL)
-	req.Header.Set(csrfHeader, w.srv.CSRFToken())
+	req.Header.Set(csrfHeader, w.srv.csrf)
 	req.AddCookie(w.session(t))
 	resp, err := w.ts.Client().Do(req)
 	if err != nil {

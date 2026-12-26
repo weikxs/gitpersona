@@ -15,15 +15,14 @@ const addr = "127.0.0.1:43210"
 
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
-	s, err := New(addr, Handlers{
-		API: map[string]http.HandlerFunc{
-			"GET /api/ping":  func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("pong")) },
-			"POST /api/echo": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("changed")) },
-		},
-	})
+	s, err := New(addr, Handlers{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.Register(map[string]http.HandlerFunc{
+		"GET /api/ping":  func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("pong")) },
+		"POST /api/echo": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("changed")) },
+	})
 	return s
 }
 
@@ -40,7 +39,7 @@ func request(method, target string, headers map[string]string) *http.Request {
 func login(t *testing.T, s *Server) *http.Cookie {
 	t.Helper()
 	w := httptest.NewRecorder()
-	s.ServeHTTP(w, request("GET", "/?key="+s.Key(), nil))
+	s.ServeHTTP(w, request("GET", "/?key="+s.key, nil))
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("login with the key: status %d", w.Code)
 	}
@@ -61,7 +60,7 @@ func TestOneTimeKeyWorksOnce(t *testing.T) {
 	login(t, s)
 
 	w := httptest.NewRecorder()
-	s.ServeHTTP(w, request("GET", "/?key="+s.Key(), nil))
+	s.ServeHTTP(w, request("GET", "/?key="+s.key, nil))
 
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("second use of the key: status %d, want 403", w.Code)
@@ -97,10 +96,10 @@ func TestWrongHostIsRejected(t *testing.T) {
 func TestChangesNeedOriginAndCSRFToken(t *testing.T) {
 	s := newTestServer(t)
 	cookie := login(t, s)
-	good := map[string]string{"Origin": "http://" + addr, csrfHeader: s.CSRFToken()}
+	good := map[string]string{"Origin": "http://" + addr, csrfHeader: s.csrf}
 	cases := map[string]map[string]string{
-		"no origin":      {csrfHeader: s.CSRFToken()},
-		"foreign origin": {"Origin": "https://evil.example", csrfHeader: s.CSRFToken()},
+		"no origin":      {csrfHeader: s.csrf},
+		"foreign origin": {"Origin": "https://evil.example", csrfHeader: s.csrf},
 		"no token":       {"Origin": "http://" + addr},
 		"wrong token":    {"Origin": "http://" + addr, csrfHeader: "guess"},
 	}
@@ -123,10 +122,46 @@ func TestChangesNeedOriginAndCSRFToken(t *testing.T) {
 	}
 }
 
+func TestAPIReadsNeedTheCSRFToken(t *testing.T) {
+	s := newTestServer(t)
+	cookie := login(t, s)
+	// A page on another port of 127.0.0.1 is the same site, so the browser
+	// sends it the session cookie, but it cannot know the token.
+	for name, headers := range map[string]map[string]string{
+		"no token":    nil,
+		"wrong token": {csrfHeader: "guess"},
+	} {
+		r := request("GET", "/api/ping", headers)
+		r.AddCookie(cookie)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != http.StatusForbidden {
+			t.Errorf("%s: status %d, want 403", name, w.Code)
+		}
+	}
+
+	r := request("GET", "/api/ping", map[string]string{csrfHeader: s.csrf})
+	r.AddCookie(cookie)
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, r)
+	if w.Code != http.StatusOK || w.Body.String() != "pong" {
+		t.Fatalf("read with the token: status %d, body %q", w.Code, w.Body.String())
+	}
+	for _, target := range []string{"/", "/static/app.js"} {
+		r := request("GET", target, nil)
+		r.AddCookie(cookie)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			t.Errorf("GET %s with a session: status %d, want 200 without the token", target, w.Code)
+		}
+	}
+}
+
 func TestSecurityHeaders(t *testing.T) {
 	s := newTestServer(t)
 	cookie := login(t, s)
-	r := request("GET", "/api/ping", nil)
+	r := request("GET", "/api/ping", map[string]string{csrfHeader: s.csrf})
 	r.AddCookie(cookie)
 	w := httptest.NewRecorder()
 
@@ -150,7 +185,7 @@ func TestServesTheEmbeddedPageWithTheCSRFToken(t *testing.T) {
 
 	s.ServeHTTP(w, r)
 
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), s.CSRFToken()) || strings.Contains(w.Body.String(), "<script>") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), s.csrf) || strings.Contains(w.Body.String(), "<script>") {
 		t.Fatalf("index: status %d, must carry the CSRF token and no inline script", w.Code)
 	}
 }
@@ -179,12 +214,13 @@ func TestServeOnARealLoopbackPort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(ln.Addr().String(), Handlers{API: map[string]http.HandlerFunc{
-		"GET /api/ping": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("pong")) },
-	}})
+	s, err := New(ln.Addr().String(), Handlers{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.Register(map[string]http.HandlerFunc{
+		"GET /api/ping": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("pong")) },
+	})
 	served := make(chan error, 1)
 	go func() { served <- s.Serve(context.Background(), ln) }()
 
@@ -198,7 +234,9 @@ func TestServeOnARealLoopbackPort(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("open launch URL: %v", resp.Status)
 	}
-	resp, err = client.Get("http://" + ln.Addr().String() + "/api/ping")
+	ping, _ := http.NewRequest("GET", "http://"+ln.Addr().String()+"/api/ping", nil)
+	ping.Header.Set(csrfHeader, s.csrf)
+	resp, err = client.Do(ping)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -139,7 +139,7 @@ func (w *apiWorld) do(t *testing.T, lang, method, path string, body any) (int, e
 	}
 	req, _ := http.NewRequest(method, w.ts.URL+path, reader)
 	req.Header.Set("Origin", w.ts.URL)
-	req.Header.Set(csrfHeader, w.srv.CSRFToken())
+	req.Header.Set(csrfHeader, w.srv.csrf)
 	if lang != "" {
 		req.Header.Set(langHeader, lang)
 	}

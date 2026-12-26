@@ -140,16 +140,7 @@ func TestLockOwnerReadsTheProcessNumberOfALock(t *testing.T) {
 	}
 }
 
-func TestProcessRunsKnowsOurOwnProcessAndNotAnImpossibleOne(t *testing.T) {
-	if !processRuns(os.Getpid()) {
-		t.Error("processRuns(own pid) = false")
-	}
-	if processRuns(2147483646) {
-		t.Error("processRuns(impossible pid) = true")
-	}
-}
-
-func TestALockHeldByALiveProcessWithoutAReadableNumberIsTakenOver(t *testing.T) {
+func TestAnUnlockedLockFileWithoutAReadableNumberIsTakenOver(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, uiLockName), []byte("garbage"), 0o600); err != nil {
 		t.Fatal(err)
