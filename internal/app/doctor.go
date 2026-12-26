@@ -52,13 +52,9 @@ type DoctorCheck struct {
 	Fix string `json:"fix,omitempty"`
 }
 
-// Doctor runs every check, prints the results and reports whether all passed.
-// It never fetches tokens: sign-in is checked with a token-free status query.
-func Doctor(ctx context.Context, e Env) bool {
-	return DoctorWith(ctx, e, DoctorOptions{})
-}
-
-// DoctorWith runs Doctor with options.
+// DoctorWith runs every check, prints the results and reports whether all
+// passed. It never fetches tokens: sign-in is checked with a token-free status
+// query.
 func DoctorWith(ctx context.Context, e Env, opts DoctorOptions) bool {
 	checks := e.runChecks(ctx)
 	if opts.Fix {

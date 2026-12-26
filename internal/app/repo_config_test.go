@@ -22,11 +22,11 @@ func TestParseRepoConfigReadsScopeOriginKeyAndValue(t *testing.T) {
 	if got := cfg.get("User.Email"); got != "b@y" {
 		t.Fatalf("get(user.email) = %q, want the last value b@y", got)
 	}
-	if got := cfg.getIn("global", "user.email"); got != "a@x" {
-		t.Fatalf("getIn(global, user.email) = %q, want a@x", got)
+	if e, _ := cfg.last("user.email", "global"); e.value != "a@x" {
+		t.Fatalf("last(user.email, global) = %q, want a@x", e.value)
 	}
-	if got := cfg.getIn("local", "core.sshCommand"); got != "" {
-		t.Fatalf("getIn(local, core.sshCommand) = %q, want empty", got)
+	if e, ok := cfg.last("core.sshCommand", "local"); ok || e.value != "" {
+		t.Fatalf("last(core.sshCommand, local) = %+v, %v, want nothing", e, ok)
 	}
 	if got := cfg.originFile("user.email", "/repo"); got != filepath.Join("/repo", ".git/config") {
 		t.Fatalf("originFile = %q, want the repository's config made absolute", got)

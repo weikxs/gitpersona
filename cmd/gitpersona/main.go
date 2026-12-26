@@ -38,6 +38,7 @@ Commands:
   unpin          Remove the pin of the current repository
   list           List profiles, directories and pins
   doctor         Check the setup and explain how to fix problems
+  verify         Check that each repository commits and pushes as its profile
   auth           Save or check the token of a GitLab, Bitbucket or other profile
   check-ssh      Check, when you ask, which account each profile's SSH key signs in as
   shells         Show your default shell, the current shell and installed shells

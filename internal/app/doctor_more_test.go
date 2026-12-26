@@ -71,7 +71,7 @@ func TestDoctorReportsAnUnreadableGitConfig(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(gitconfig, 0o600) })
 	out.Reset()
 
-	if ok := Doctor(context.Background(), env); ok {
+	if ok := DoctorWith(context.Background(), env, DoctorOptions{}); ok {
 		t.Errorf("doctor passed with an unreadable ~/.gitconfig:\n%s", out.String())
 	}
 }
@@ -90,7 +90,7 @@ func TestDoctorWarnsWhenARuleNeverAppliesBecauseALaterGlobalIdentityComesAfterIt
 	}
 	out.Reset()
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if !strings.Contains(out.String(), "your includeIf rule for ~/oss (Rule Me <rule@demo.example>) never applies") {
 		t.Errorf("doctor should say the rule never applies:\n%s", out.String())
@@ -107,7 +107,7 @@ func TestDoctorWarnsWhenAProfileCoversARuleThatDoesMoreThanAProfile(t *testing.T
 	}
 	out.Reset()
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if !strings.Contains(out.String(), "covers your includeIf rule for ~/Projects/acme, which does more than a profile can") {
 		t.Errorf("doctor should warn about what the profile loses:\n%s", out.String())
@@ -126,7 +126,7 @@ func TestDoctorSaysWhichProfileFoldersLieInsideAnotherIdentitysRule(t *testing.T
 	}
 	out.Reset()
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if !strings.Contains(out.String(), "your includeIf rule for ~/Projects applies there (Projects Me <projects@demo.example>), except in ") ||
 		!strings.Contains(out.String(), "which you gave to profiles") {
@@ -144,7 +144,7 @@ func TestDoctorWarnsThatTheDefaultProfileOverridesARuleItCannotReplace(t *testin
 	}
 	out.Reset()
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	want := "the default profile acme overrides your includeIf rule"
 	if !gitHasRemoteConditions(t) {

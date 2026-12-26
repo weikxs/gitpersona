@@ -104,7 +104,7 @@ func TestDoctorSaysAnOldGitIgnoresARemoteRule(t *testing.T) {
 	}
 	out.Reset()
 
-	_ = Doctor(context.Background(), withGitVersion(env, "git version 2.34.1\n", nil))
+	_ = DoctorWith(context.Background(), withGitVersion(env, "git version 2.34.1\n", nil), DoctorOptions{})
 
 	text := out.String()
 	if !strings.Contains(text, "never applies: Git 2.34.1 ignores hasconfig conditions, which need Git 2.36 or newer") {

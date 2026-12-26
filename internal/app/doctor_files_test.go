@@ -50,7 +50,7 @@ func TestDoctorReportsMissingKeysMissingDirectoriesAndOldRules(t *testing.T) {
 	}
 	out.Reset()
 
-	ok := Doctor(context.Background(), env)
+	ok := DoctorWith(context.Background(), env, DoctorOptions{})
 
 	report := out.String()
 	for _, want := range []string{
@@ -76,7 +76,7 @@ func TestDoctorIsQuietWhenKeysAndDirectoriesExist(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 	if strings.Contains(out.String(), "does not exist") && !strings.Contains(out.String(), "clients/globex") {
 		t.Errorf("doctor reported a missing file that exists:\n%s", out.String())
 	}
@@ -229,7 +229,7 @@ func TestAnOldRuleWithTheDefaultsEmailIsNotReportedAsOverridden(t *testing.T) {
 	}
 	out.Reset()
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if strings.Contains(out.String(), "overrides your includeIf rule") {
 		t.Errorf("the default acme has the rule's email, so nothing is lost:\n%s", out.String())
@@ -250,7 +250,7 @@ func TestDoctorCatchesSigningThatCannotWork(t *testing.T) {
 	}
 	out.Reset()
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if want := "! profile acme has no signing, so `git commit -S` in its directories uses profile personal's SSH key"; !strings.Contains(out.String(), want) {
 		t.Errorf("doctor should report %q:\n%s", want, out.String())
@@ -263,7 +263,7 @@ func TestDoctorCatchesSigningThatCannotWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 	if strings.Contains(out.String(), "has no signing") {
 		t.Errorf("no profile's SSH key reaches globex's directories:\n%s", out.String())
 	}
@@ -274,7 +274,7 @@ func TestDoctorWithoutAConfigurationSuggestsSetup(t *testing.T) {
 	withoutConfig(t, w)
 	env, out := w.env(t, w.home)
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if !strings.Contains(out.String(), "no configuration yet (~/.config/gitpersona/config.toml)") ||
 		!strings.Contains(out.String(), "gitpersona setup") || strings.Contains(out.String(), w.home) {

@@ -99,7 +99,7 @@ func TestDoctorShellChecksAreShownInChinese(t *testing.T) {
 	out.Reset()
 	env.Lang = i18n.ZH
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	for _, want := range []string{
 		"fish 集成未安装（提示符显示和 gh/glab 切换需要它）",

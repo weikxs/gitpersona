@@ -115,7 +115,7 @@ func TestWhoamiIsShownInChinese(t *testing.T) {
 	zhEnv, out := w.env(t, w.repos["billing"])
 	zhEnv = inChinese(zhEnv)
 
-	if err := Whoami(context.Background(), zhEnv, false); err != nil {
+	if err := WhoamiWith(context.Background(), zhEnv, WhoamiOptions{JSON: false}); err != nil {
 		t.Fatal(err)
 	}
 

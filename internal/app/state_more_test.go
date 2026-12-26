@@ -76,7 +76,8 @@ func TestPreviewFailsOnABrokenConfigurationAndShowsRemovalsAsEmptyDiffs(t *testi
 	}
 	mustWrite(t, filepath.Join(w.home, ".config", "gitpersona", "profiles", "stale.gitconfig"), "[user]\n\tname = Stale\n", 0o600)
 
-	changes, err := Preview(ctx, env)
+	plan, err := PreviewPlan(ctx, env)
+	changes := plan.Changes
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,8 +95,8 @@ func TestPreviewFailsOnABrokenConfigurationAndShowsRemovalsAsEmptyDiffs(t *testi
 	}
 
 	mustWrite(t, cfgFile, "version = [\n", 0o600)
-	if _, err := Preview(ctx, env); err == nil {
-		t.Error("Preview of a broken configuration succeeded")
+	if _, err := PreviewPlan(ctx, env); err == nil {
+		t.Error("PreviewPlan of a broken configuration succeeded")
 	}
 }
 
@@ -107,7 +108,7 @@ func TestWhoamiShowsTheAuthorGitUsesWhereNoProfileApplies(t *testing.T) {
 	runGit(t, w.home, "config", "--global", "user.email", "global@demo.example")
 	env, out := w.env(t, w.repos["scratch"])
 
-	if err := Whoami(context.Background(), env, false); err != nil {
+	if err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: false}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -123,7 +124,7 @@ func TestWhoamiFailsWithoutAConfiguration(t *testing.T) {
 	}
 	env, _ := w.env(t, w.home)
 
-	if err := Whoami(context.Background(), env, false); err == nil || !strings.Contains(err.Error(), "gitpersona setup") {
+	if err := WhoamiWith(context.Background(), env, WhoamiOptions{JSON: false}); err == nil || !strings.Contains(err.Error(), "gitpersona setup") {
 		t.Errorf("Whoami without a configuration = %v", err)
 	}
 }

@@ -42,14 +42,10 @@ type Entry struct {
 // maxSnapshotsPerInstant bounds the suffixes tried when timestamps collide.
 const maxSnapshotsPerInstant = 100
 
-// Snapshot copies files into a new directory under root named after now and
-// returns that directory. An existing snapshot is never reused: when the name
-// is taken, a numeric suffix is added.
-func Snapshot(root string, now time.Time, files []string) (string, error) {
-	return SnapshotFor(root, now, "", files)
-}
-
-// SnapshotFor is Snapshot with the command that makes the change recorded.
+// SnapshotFor copies files into a new directory under root named after now
+// and returns that directory, recording command as the change being made. An
+// existing snapshot is never reused: when the name is taken, a numeric suffix
+// is added.
 func SnapshotFor(root string, now time.Time, command string, files []string) (string, error) {
 	if err := os.MkdirAll(root, fsutil.DirPerm); err != nil {
 		return "", i18n.Errorf("create backup directory: %w", err)
@@ -135,14 +131,12 @@ func ReadManifest(dir string) (Manifest, error) {
 	return m, nil
 }
 
-// Prune removes old snapshots under root so that the keep newest remain, plus
-// the oldest one, which holds the state from before GitPersona changed
-// anything. Snapshot names sort chronologically. Only folders with a
-// manifest are snapshots: anything else is neither counted nor removed.
-func Prune(root string, keep int) error { return PruneKeeping(root, keep, nil) }
-
-// PruneKeeping is Prune that also keeps every snapshot for which always
-// returns true (such as one holding something nothing else records).
+// PruneKeeping removes old snapshots under root so that the keep newest
+// remain, plus the oldest one, which holds the state from before GitPersona
+// changed anything, plus every snapshot for which always returns true (such
+// as one holding something nothing else records); always may be nil.
+// Snapshot names sort chronologically. Only folders with a manifest are
+// snapshots: anything else is neither counted nor removed.
 func PruneKeeping(root string, keep int, always func(dir string) bool) error {
 	entries, err := os.ReadDir(root)
 	if errors.Is(err, fs.ErrNotExist) {

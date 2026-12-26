@@ -63,7 +63,7 @@ func TestDoctorWarnsWhenAProfileFolderLiesInsideARuleThatDoesMore(t *testing.T) 
 	var out strings.Builder
 	env.Stdout, env.Stderr = &out, &out
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	for _, want := range []string{"does more than a profile can", "~/special/work (personal)"} {
 		if !strings.Contains(out.String(), want) {
@@ -78,7 +78,7 @@ func TestDoctorWarnsWhenAPinLiesInsideARuleThatDoesMore(t *testing.T) {
 	var out strings.Builder
 	env.Stdout, env.Stderr = &out, &out
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if want := "~/special/repo (pin, personal)"; !strings.Contains(out.String(), want) {
 		t.Errorf("doctor output lacks %q:\n%s", want, out.String())
@@ -91,7 +91,7 @@ func TestDoctorStaysQuietWhenNoProfileTouchesTheRulesFolder(t *testing.T) {
 	var out strings.Builder
 	env.Stdout, env.Stderr = &out, &out
 
-	Doctor(context.Background(), env)
+	DoctorWith(context.Background(), env, DoctorOptions{})
 
 	if strings.Contains(out.String(), "does more than a profile can") {
 		t.Errorf("doctor warned about a rule no profile reaches:\n%s", out.String())

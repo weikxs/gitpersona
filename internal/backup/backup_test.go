@@ -18,7 +18,7 @@ func TestSnapshotCopiesExistingFilesAndRecordsMissingOnes(t *testing.T) {
 	}
 	root := filepath.Join(work, "backups")
 
-	dir, err := Snapshot(root, fixedTime, []string{existing, missing})
+	dir, err := SnapshotFor(root, fixedTime, "", []string{existing, missing})
 	if err != nil {
 		t.Fatalf("Snapshot() error: %v", err)
 	}
@@ -53,12 +53,12 @@ func TestSnapshotCopiesExistingFilesAndRecordsMissingOnes(t *testing.T) {
 
 func TestSnapshotWithTheSameTimestampUsesANewDirectory(t *testing.T) {
 	root := t.TempDir()
-	first, err := Snapshot(root, fixedTime, nil)
+	first, err := SnapshotFor(root, fixedTime, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	second, err := Snapshot(root, fixedTime, nil)
+	second, err := SnapshotFor(root, fixedTime, "", nil)
 
 	if err != nil || second == first || filepath.Base(second) != filepath.Base(first)+"-2" {
 		t.Fatalf("second Snapshot() = %s, %v; want %s-2", second, err, first)
@@ -71,7 +71,7 @@ func TestSnapshotFailsWhenRootIsAFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := Snapshot(root, fixedTime, nil); err == nil {
+	if _, err := SnapshotFor(root, fixedTime, "", nil); err == nil {
 		t.Fatal("Snapshot() under a regular file succeeded, want an error")
 	}
 }
@@ -83,7 +83,7 @@ func TestSnapshotFailsWhenAFileCannotBeRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := Snapshot(filepath.Join(work, "backups"), fixedTime, []string{dirInsteadOfFile}); err == nil {
+	if _, err := SnapshotFor(filepath.Join(work, "backups"), fixedTime, "", []string{dirInsteadOfFile}); err == nil {
 		t.Fatal("Snapshot() of a directory succeeded, want an error")
 	}
 }
@@ -115,7 +115,7 @@ func TestSnapshotFailsWhenAFileIsUnreadable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := Snapshot(filepath.Join(work, "backups"), fixedTime, []string{secret}); err == nil {
+	if _, err := SnapshotFor(filepath.Join(work, "backups"), fixedTime, "", []string{secret}); err == nil {
 		t.Fatal("Snapshot() of an unreadable file succeeded, want an error")
 	}
 }
@@ -134,7 +134,7 @@ func TestReadManifestRejectsCorruptManifest(t *testing.T) {
 func TestPruneKeepsOnlyTheNewestSnapshots(t *testing.T) {
 	root := t.TempDir()
 	for i := 0; i < 5; i++ {
-		if _, err := Snapshot(root, fixedTime.Add(time.Duration(i)*time.Second), nil); err != nil {
+		if _, err := SnapshotFor(root, fixedTime.Add(time.Duration(i)*time.Second), "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -142,8 +142,8 @@ func TestPruneKeepsOnlyTheNewestSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Prune(root, 2); err != nil {
-		t.Fatalf("Prune() error: %v", err)
+	if err := PruneKeeping(root, 2, nil); err != nil {
+		t.Fatalf("PruneKeeping() error: %v", err)
 	}
 
 	entries, _ := os.ReadDir(root)
@@ -154,16 +154,16 @@ func TestPruneKeepsOnlyTheNewestSnapshots(t *testing.T) {
 		}
 	}
 	if len(dirs) != 3 || dirs[0] != "20260102T030405.000000006Z" || dirs[1] != "20260102T030408.000000006Z" || dirs[2] != "20260102T030409.000000006Z" {
-		t.Fatalf("after Prune(2) snapshots = %v, want the oldest plus the two newest", dirs)
+		t.Fatalf("after PruneKeeping(2, nil) snapshots = %v, want the oldest plus the two newest", dirs)
 	}
 	if _, err := os.Stat(filepath.Join(root, "not-a-snapshot.txt")); err != nil {
-		t.Fatal("Prune() removed a file that is not a snapshot")
+		t.Fatal("PruneKeeping() removed a file that is not a snapshot")
 	}
 }
 
 func TestPruneMissingRootIsNoOp(t *testing.T) {
-	if err := Prune(filepath.Join(t.TempDir(), "absent"), 2); err != nil {
-		t.Fatalf("Prune() of a missing directory = %v", err)
+	if err := PruneKeeping(filepath.Join(t.TempDir(), "absent"), 2, nil); err != nil {
+		t.Fatalf("PruneKeeping() of a missing directory = %v", err)
 	}
 }
 
@@ -174,7 +174,7 @@ func TestRestoreRecreatesFilesWithTheirModesAndRemovesNewOnes(t *testing.T) {
 	if err := os.WriteFile(kept, []byte("original\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := Snapshot(filepath.Join(work, "backups"), fixedTime, []string{kept, created})
+	snapshot, err := SnapshotFor(filepath.Join(work, "backups"), fixedTime, "", []string{kept, created})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,8 +200,8 @@ func TestRestoreRecreatesFilesWithTheirModesAndRemovesNewOnes(t *testing.T) {
 
 func TestListNewestFirst(t *testing.T) {
 	root := t.TempDir()
-	older, _ := Snapshot(root, fixedTime, nil)
-	newer, _ := Snapshot(root, fixedTime.Add(time.Hour), nil)
+	older, _ := SnapshotFor(root, fixedTime, "", nil)
+	newer, _ := SnapshotFor(root, fixedTime.Add(time.Hour), "", nil)
 
 	got, err := List(root)
 
@@ -213,18 +213,18 @@ func TestListNewestFirst(t *testing.T) {
 func TestPruneKeepsTheOldestSnapshot(t *testing.T) {
 	root := t.TempDir()
 	for i := 0; i < 5; i++ {
-		if _, err := Snapshot(root, fixedTime.Add(time.Duration(i)*time.Second), nil); err != nil {
+		if _, err := SnapshotFor(root, fixedTime.Add(time.Duration(i)*time.Second), "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	if err := Prune(root, 2); err != nil {
+	if err := PruneKeeping(root, 2, nil); err != nil {
 		t.Fatal(err)
 	}
 
 	entries, _ := os.ReadDir(root)
 	if len(entries) != 3 || entries[0].Name() != "20260102T030405.000000006Z" {
-		t.Fatalf("after Prune(2) = %v; want the oldest (state before GitPersona) plus the 2 newest", entries)
+		t.Fatalf("after PruneKeeping(2, nil) = %v; want the oldest (state before GitPersona) plus the 2 newest", entries)
 	}
 }
 
@@ -243,7 +243,7 @@ func TestPruneKeepingKeepsTheChosenSnapshotsAndIgnoresOtherFolders(t *testing.T)
 	root := t.TempDir()
 	var dirs []string
 	for i := range 6 {
-		dir, err := Snapshot(root, fixedTime.Add(time.Duration(i)*time.Second), nil)
+		dir, err := SnapshotFor(root, fixedTime.Add(time.Duration(i)*time.Second), "", nil)
 		if err != nil {
 			t.Fatal(err)
 		}

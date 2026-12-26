@@ -34,17 +34,15 @@ func helperKind(helper string) string {
 	return "other"
 }
 
-// urlMatches reports whether a credential.<url> pattern applies to every
+// urlMatch reports whether a credential.<url> pattern applies to every
 // repository on https://host for a request with user, as Git's URL
 // matching does: the https scheme, the same user if the pattern names one,
 // no path, and the same host and port. A pattern with no host applies to
 // every host; host labels may be "*" globs; letter case, a trailing dot,
 // leading zeros in the port and the default port 443 do not count. A
 // pattern without a scheme is [user@]host, which Git compares exactly.
-func urlMatches(pattern, host, user string) bool { return urlMatch(pattern, host, user, false) }
-
-// urlMatch is urlMatches; with somePaths, a pattern for some repositories
-// of the host (one with a path) matches too.
+// With somePaths, a pattern for some repositories of the host (one with a
+// path) matches too.
 func urlMatch(pattern, host, user string, somePaths bool) bool {
 	scheme, rest, hasScheme := strings.Cut(pattern, "://")
 	if !hasScheme {
@@ -212,7 +210,7 @@ func shellFields(s string) []string { return strings.Fields(strings.TrimPrefix(s
 // hostSettings returns the values of credential.<name> (name in lowercase)
 // that Git takes for https://host and a request with user, in the order Git
 // reads them: credential.<name> and every credential.<url>.<name> whose URL
-// matches (see urlMatches), the system settings first.
+// matches (see urlMatch), the system settings first.
 func (e Env) hostSettings(ctx context.Context, host, user, name string, somePaths bool) ([]string, error) {
 	entries, err := e.gitConfigRegexp(ctx, `^credential\..*`+name+`$`)
 	if err != nil {

@@ -49,7 +49,7 @@ func TestSnapshotAndRestoreKeepASymlinkAsALink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dir, err := Snapshot(filepath.Join(work, "backups"), fixedTime, []string{link})
+	dir, err := SnapshotFor(filepath.Join(work, "backups"), fixedTime, "", []string{link})
 	if err != nil {
 		t.Fatalf("Snapshot() error: %v", err)
 	}
@@ -84,7 +84,7 @@ func TestSnapshotFailsWhenEverySuffixForTheInstantIsTaken(t *testing.T) {
 		}
 	}
 
-	if _, err := Snapshot(root, fixedTime, nil); err == nil {
+	if _, err := SnapshotFor(root, fixedTime, "", nil); err == nil {
 		t.Fatal("Snapshot() with all suffixes taken succeeded, want an error")
 	}
 }
@@ -95,8 +95,8 @@ func TestPruneAndListFailWhenRootIsNotADirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Prune(root, 1); err == nil {
-		t.Error("Prune() of a regular file succeeded, want an error")
+	if err := PruneKeeping(root, 1, nil); err == nil {
+		t.Error("PruneKeeping() of a regular file succeeded, want an error")
 	}
 	if _, err := List(root); err == nil {
 		t.Error("List() of a regular file succeeded, want an error")
@@ -113,7 +113,7 @@ func TestListOfMissingRootIsEmpty(t *testing.T) {
 
 func TestListSkipsFilesAndDirectoriesWithoutAManifest(t *testing.T) {
 	root := t.TempDir()
-	good, err := Snapshot(root, fixedTime, nil)
+	good, err := SnapshotFor(root, fixedTime, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestPruneFailsWhenAnOldSnapshotCannotBeRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 3 {
-		if _, err := Snapshot(root, fixedTime.Add(time.Duration(i)*time.Second), nil); err != nil {
+		if _, err := SnapshotFor(root, fixedTime.Add(time.Duration(i)*time.Second), "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -145,8 +145,8 @@ func TestPruneFailsWhenAnOldSnapshotCannotBeRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Prune(root, 0); err == nil {
-		t.Fatal("Prune() in a read-only root succeeded, want an error")
+	if err := PruneKeeping(root, 0, nil); err == nil {
+		t.Fatal("PruneKeeping() in a read-only root succeeded, want an error")
 	}
 }
 
