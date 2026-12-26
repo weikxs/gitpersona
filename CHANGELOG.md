@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+GitPersona now ships four packages, each installed and run on its system before a release is published, and keeps
+your tokens away from programs and hosts that should not get them.
+
+### Upgrading
+
+- **Intel Macs, Linux on arm64 and the Linux `.tar.gz` archives have no package any more.** There, build GitPersona
+  with `go install github.com/weikxs/gitpersona/cmd/gitpersona@latest`.
+- **On Linux, `install.sh` now installs a package into `/usr/bin`.** If an older release put `gitpersona` in
+  `~/.local/bin`, remove it and the line marked `# Added by the GitPersona installer` in your shell's startup file,
+  then run `gitpersona apply` so Git calls `/usr/bin/gitpersona`; the script reminds you.
+- **GitHub Enterprise Server profiles:** the gh shim hands the token to gh as `GH_ENTERPRISE_TOKEN` (as gh expects
+  for such hosts) instead of `GH_TOKEN`. A `GH_ENTERPRISE_TOKEN` you set yourself now means you chose the token, and
+  the shim leaves gh alone.
+
 ### Changed
 
 - Each release has exactly four packages, plus `checksums.txt`: `gitpersona_<version>_darwin_arm64.tar.gz` for macOS
@@ -23,6 +39,28 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 - Before each release, every package is built from the commit to tag and installed and run on its system (Ubuntu,
   Fedora, Arch Linux and an Apple silicon Mac). Builds take their date and file times from the commit, so the same
   commit always builds the same files.
+- `gitpersona help` lists `verify`.
+
+### Security
+
+- The gh and glab shims, and the credential helper that asks gh for tokens, never run a `gh` or `glab` found
+  through a relative `PATH` entry (such as `bin` or `.`), where a cloned repository could ship one and receive the
+  profile's token.
+- A GitHub Enterprise Server profile's token is no longer handed to gh as `GH_TOKEN`, which gh would send to
+  github.com when a command there targets github.com.
+- `verify --ssh` passes on only the options of a repository's `core.sshCommand` that choose the key and account
+  (`-i`, `-p`, `-l`, `-v` and the `IdentityFile`, `IdentitiesOnly`, `Port` and `User` settings), so a repository
+  cannot make it run `ProxyCommand`, `LocalCommand` or another configuration file.
+- The configuration page requires its CSRF token on every API request, reads included (a page on another port of
+  `127.0.0.1` counts as the same site and gets the session cookie); only requests with a valid session keep the page
+  running; and the server bounds reading a request and idle connections.
+- Only one configuration page runs at a time through a lock the system releases when the process ends, so taking
+  over a stale lock can no longer race.
+- Empty inherited `GITLAB_TOKEN`, `GITLAB_HOST` and similar variables no longer hide the profile's values from glab.
+- The fish shell integration escapes backslashes in paths.
+- `install.sh` accepts only strict release tags, and with `wget` refuses to follow a redirect to plain HTTP.
+- The release job keeps no Git credentials while tests run, builds without a cache, and pins GoReleaser and
+  golangci-lint.
 
 ## [0.2.0] - 2026-10-29
 
@@ -366,6 +404,7 @@ The first release: macOS (Apple silicon and Intel) and Linux (x86_64 and arm64).
 - Project scaffold: Go module, `gitpersona version` / `help` commands, Makefile, CI, release configuration,
   privacy check, contribution and development standards.
 
-[Unreleased]: https://github.com/weikxs/gitpersona/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/weikxs/gitpersona/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/weikxs/gitpersona/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/weikxs/gitpersona/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/weikxs/gitpersona/releases/tag/v0.1.0
