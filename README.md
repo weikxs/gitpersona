@@ -45,7 +45,7 @@ and a check that proves no repository commits or pushes as the wrong account.
 
 ## Get started in 3 steps
 
-**1. Install** (macOS on Apple silicon or Intel, and Linux):
+**1. Install** (macOS on Apple silicon, and Linux):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh   # macOS and Linux, fully automatic
@@ -247,8 +247,8 @@ when you ask for them (`gitpersona check-ssh`, or “Ask the hosts over SSH” o
 | macOS on Intel, Linux on arm64, Alpine and other Linux | Intel, x86_64, arm64 | Works; no package: [build it with Go](#other-ways) |
 | Windows | — | Planned |
 
-Every pull request runs the tests on Linux x86_64; before each release they also run on Apple silicon and Intel Macs
-and on Linux arm64, and each package is installed and run on its system.
+Every pull request runs the tests on Linux x86_64; before each release they also run on Linux arm64, and each package
+is installed and run on its system, the Mac one on Apple silicon.
 
 **Requirements**
 
@@ -579,8 +579,8 @@ keeps one per repository. `doctor` says what to change.
 **Which languages does it speak?** The web console is in English and Simplified Chinese: it starts in your system's
 language, else your browser's, else English. The command line is in English.
 
-**Does it support Windows?** Not yet; macOS (Apple silicon and Intel) and Linux are supported and tested on every
-change, and Windows is planned.
+**Does it support Windows?** Not yet; macOS on Apple silicon and Linux are supported and tested, and Windows is
+planned.
 
 **What about worktrees and submodules?** A worktree follows its main repository, and a submodule follows the
 repository it belongs to, because Git matches rules by where the `.git` directory lives.

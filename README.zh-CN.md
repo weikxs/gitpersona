@@ -44,7 +44,7 @@
 
 ## 三步上手
 
-**1. 安装**（macOS：Apple 芯片和 Intel 都支持；以及 Linux）：
+**1. 安装**（Apple 芯片的 macOS，以及 Linux）：
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh   # macOS 和 Linux，全自动安装
@@ -234,8 +234,8 @@ GitPersona 从不切换 gh 的账户，也不执行 fetch 或列出远端；只�
 | Intel 芯片的 macOS、arm64 的 Linux、Alpine 等其他 Linux | Intel、x86_64、arm64 | 可以运行，没有安装包：[用 Go 构建](#其他安装方式) |
 | Windows | — | 计划中 |
 
-每个 PR 都会在 Linux x86_64 上运行测试；每次发布前还会在 Apple 芯片和 Intel 芯片的 Mac 以及 Linux arm64 上运行，
-并把每种安装包在对应系统上实际安装、运行一遍。
+每个 PR 都会在 Linux x86_64 上运行测试；每次发布前还会在 Linux arm64 上运行，
+并把每种安装包在对应系统上实际安装、运行一遍（Mac 的包在 Apple 芯片上）。
 
 **系统要求**
 
@@ -541,7 +541,7 @@ profile = "globex"
 
 **支持哪些语言？** 网页控制台支持英文和简体中文：默认跟随系统语言，其次是浏览器语言，都不是时显示英文。命令行为英文。
 
-**支持 Windows 吗？** 暂不支持；macOS（Apple 芯片和 Intel）和 Linux 已支持，并且每次改动都会测试。Windows 在计划中。
+**支持 Windows 吗？** 暂不支持；Apple 芯片的 macOS 和 Linux 已支持并经过测试。Windows 在计划中。
 
 **worktree 和子模块呢？** worktree 跟随它的主仓库，子模块跟随它所属的仓库，因为 Git 按 `.git` 目录所在的位置匹配规则。
 
