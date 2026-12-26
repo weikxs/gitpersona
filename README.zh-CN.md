@@ -229,12 +229,13 @@ GitPersona 从不切换 gh 的账户，也不执行 fetch 或列出远端；只�
 
 | 系统 | 芯片 | 状态 |
 |---|---|---|
-| macOS 12 Monterey 或更新版本 | Apple 芯片（M1 及以后） | 支持，每次发布前测试 |
-| macOS 12 Monterey 或更新版本 | Intel | 支持，每次发布前测试 |
-| Linux：Debian、Ubuntu、Fedora、Arch、Alpine 等（glibc 或 musl） | x86_64、arm64 | 支持，每次改动都测试 |
+| macOS 12 Monterey 或更新版本 | Apple 芯片（M1 及以后） | 支持，有安装包，每次发布前实际安装测试 |
+| 带 apt、dnf、zypper 或 pacman 的 Linux：Debian、Ubuntu、Fedora、openSUSE、Arch 等 | x86_64 | 支持，有安装包，每次发布前实际安装测试 |
+| Intel 芯片的 macOS、arm64 的 Linux、Alpine 等其他 Linux | Intel、x86_64、arm64 | 可以运行，没有安装包：[用 Go 构建](#其他安装方式) |
 | Windows | — | 计划中 |
 
-每个 PR 都会在 Linux x86_64 上运行测试；每次发布前还会在 Apple 芯片和 Intel 芯片的 Mac 以及 Linux arm64 上运行。
+每个 PR 都会在 Linux x86_64 上运行测试；每次发布前还会在 Apple 芯片和 Intel 芯片的 Mac 以及 Linux arm64 上运行，
+并把每种安装包在对应系统上实际安装、运行一遍。
 
 **系统要求**
 
@@ -250,8 +251,8 @@ GitPersona 从不切换 gh 的账户，也不执行 fetch 或列出远端；只�
 
 ### 安装脚本（macOS 和 Linux，推荐）
 
-一条命令，全自动完成。Mac（Apple 芯片或 Intel）和 Linux（x86_64 或 arm64，glibc 或 musl：Debian、Ubuntu、Fedora、
-Arch、Alpine 等）用法完全相同：
+一条命令，全自动完成。适用于 Apple 芯片的 Mac，以及带 apt、dnf、zypper 或 pacman 的 x86_64 Linux（Debian、Ubuntu、
+Fedora、openSUSE、Arch 等）：
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh
@@ -261,13 +262,14 @@ curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh |
 
 脚本会依次完成：
 
-1. 识别系统（macOS 或 Linux）和 CPU（x86_64 或 arm64；Apple 芯片的 Mac 即使在 Rosetta 终端里运行，也会安装原生版本）。
-2. 找到最新的 Release，从 GitHub 下载对应的压缩包。
-3. 用 Release 里的 `checksums.txt`（SHA-256）校验压缩包；校验不通过就停止，什么都不安装。
-4. 把 `gitpersona` 安装到 `~/.local/bin`（以 root 运行时装到 `/usr/local/bin`），已有旧版本时直接替换。
-   在 macOS 上会去掉隔离标记，系统不会拦截这个未经 Apple 签名的程序。
-5. 如果这个目录不在 `PATH` 里，就在 shell 启动文件中加一行（`~/.zshrc`；Linux 上是 `~/.bashrc`，macOS 上是
-   `~/.bash_profile`；fish 的 `conf.d`；或 `~/.profile`），只加一次，带有标记注释。
+1. 识别系统（macOS 或 Linux）和 CPU（Apple 芯片的 Mac 即使在 Rosetta 终端里运行，也会安装原生版本）；在 Linux 上
+   还会识别包管理器：apt、dnf、zypper 或 pacman。
+2. 找到最新的 Release，从 GitHub 下载对应的安装包：Mac 的压缩包，或 `.deb`、`.rpm`、Arch 安装包。
+3. 用 Release 里的 `checksums.txt`（SHA-256）校验；校验不通过就停止，什么都不安装。
+4. **Mac 上：**把 `gitpersona` 安装到 `~/.local/bin`（以 root 运行时装到 `/usr/local/bin`），已有旧版本时直接替换，
+   并去掉隔离标记，系统不会拦截这个未经 Apple 签名的程序。如果这个目录不在 `PATH` 里，就在 shell 启动文件中加一行
+   （`~/.zshrc`、`~/.bash_profile`、fish 的 `conf.d` 或 `~/.profile`），只加一次，带有标记注释。
+5. **Linux 上：**用包管理器安装，程序装在 `/usr/bin/gitpersona`；不是 root 时 `sudo` 会要求输入密码。
 6. 运行 `gitpersona version`，确认程序能正常运行。
 
 **Mac 上的完整步骤：**
@@ -282,20 +284,23 @@ gh auth login          # 每个 GitHub 账户登录一次
 gitpersona setup --web
 ```
 
-**Linux 上的完整步骤：** 和 Mac 一样，在终端里运行同一条 `curl` 命令（没有 curl 就用 `wget` 那条），
-重新打开终端后运行上面三条命令。普通用户装在 `~/.local/bin`，不需要 `sudo`。
+**Linux 上的完整步骤：** 在终端里运行同一条 `curl` 命令（没有 curl 就用 `wget` 那条），`sudo` 要密码时输入，
+然后运行上面三条命令。从 0.2.0 及更早版本升级（当时脚本装在 `~/.local/bin`）：删掉 `~/.local/bin/gitpersona` 和 shell
+启动文件里标着 `# Added by the GitPersona installer` 的那行，再运行 `gitpersona apply`，让 Git 改用
+`/usr/bin/gitpersona`；脚本也会提醒你。
 
 需要选项时写在 `sh -s --` 后面：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --version v0.1.0      # 安装指定版本
-curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --dir ~/bin           # 装到其他目录
-curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --no-modify-path      # 不改 shell 启动文件
+curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --version v0.3.0      # 安装指定版本
+curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --format rpm          # Linux：指定安装包格式
+curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --dir ~/bin           # Mac：装到其他目录
+curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --no-modify-path      # Mac：不改 shell 启动文件
 ```
 
 升级：再运行一次同一条命令。想先看脚本内容再执行：
 `curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh -o install.sh && less install.sh && sh install.sh`。
-脚本只需要 `sh`、`curl` 或 `wget`、`tar`，以及 `sha256sum` 或 `shasum`，Mac 和 Linux 都自带；脚本不会使用 `sudo`。
+脚本只需要 `sh`、`curl` 或 `wget`、`tar`，以及 `sha256sum` 或 `shasum`，Mac 和 Linux 都自带；在 Linux 上只在运行包管理器时用 `sudo`。
 
 ### 其他安装方式
 
@@ -314,7 +319,7 @@ make build
 ./bin/gitpersona version   # 然后把 bin/gitpersona 放到 PATH 里
 ```
 
-**Homebrew**（macOS 和 Linux）：
+**Homebrew**（macOS，Apple 芯片）：
 
 ```sh
 brew install weikxs/tap/gitpersona
@@ -322,18 +327,18 @@ brew install weikxs/tap/gitpersona
 
 程序没有经过 Apple 签名和公证，今后也不打算签名，所以在 macOS 上 Cask 安装后会去掉系统给它加的隔离标记，详见
 [SECURITY.md](SECURITY.md#release-binaries-and-macos)。
-Homebrew 会自动选择适合你的 Mac 的版本（Apple 芯片或 Intel）。
 
-**Linux 安装包**可以从 [Release 页面](https://github.com/weikxs/gitpersona/releases)下载，
-提供 x86_64（`amd64`）和 arm64 两种：
+**手动下载安装包：**在 [Release 页面](https://github.com/weikxs/gitpersona/releases)下载。每个版本都列出四种安装包和
+下载链接，并附有用于校验的 `checksums.txt`：
 
-```sh
-sudo apt install ./gitpersona_<版本>_linux_amd64.deb   # Debian、Ubuntu
-sudo dnf install ./gitpersona_<版本>_linux_amd64.rpm   # Fedora、RHEL
-```
+| 安装包 | 用途 |
+|---|---|
+| `gitpersona_<版本>_darwin_arm64.tar.gz` | macOS，Apple 芯片：解压后把 `gitpersona` 放到 PATH 里的目录 |
+| `gitpersona_<版本>_linux_amd64.deb` | Linux x86_64，Debian、Ubuntu：`sudo apt install ./gitpersona_<版本>_linux_amd64.deb` |
+| `gitpersona_<版本>_linux_amd64.rpm` | Linux x86_64，Fedora、RHEL、openSUSE：`sudo dnf install ./gitpersona_<版本>_linux_amd64.rpm` |
+| `gitpersona_<版本>_linux_amd64.pkg.tar.zst` | Linux x86_64，Arch：`sudo pacman -U ./gitpersona_<版本>_linux_amd64.pkg.tar.zst` |
 
-各平台的压缩包（`.tar.gz`）也在那里，并附有用于校验的 `checksums.txt`。Alpine、Arch 等其他系统请用上面的安装脚本或压缩包：
-程序除了 Git 没有其他依赖。
+Intel 芯片的 Mac、arm64 的 Linux、Alpine 等没有上述包管理器的系统，请用上面的 Go 方式构建：程序除了 Git 没有其他依赖。
 
 ## 快速上手
 
@@ -500,8 +505,9 @@ profile = "globex"
   为了把程序加入 PATH 而加的两行：`# Added by the GitPersona installer` 这一行和它后面的 `export PATH=…` 行，位于
   `.zshrc`（在 `$ZDOTDIR` 或 `~` 中）、`~/.bashrc`（Linux）、`~/.bash_profile`（macOS）或 `~/.profile` 中；fish 则删除
   `~/.config/fish/conf.d/gitpersona-path.fish`。如果你是手动或用 fisher 设置的 shell，也要删掉那些行或
-  `~/.config/fish/conf.d/gitpersona.fish`。最后删除 `~/.config/gitpersona` 和程序本身（用 `install.sh` 安装的在
-  `~/.local/bin/gitpersona`）。
+  `~/.config/fish/conf.d/gitpersona.fish`。最后删除 `~/.config/gitpersona` 和程序本身：Mac 上是
+  `~/.local/bin/gitpersona`（用 `install.sh` 安装的）；Linux 上卸载安装包（`sudo apt remove gitpersona`、
+  `sudo dnf remove gitpersona` 或 `sudo pacman -R gitpersona`）。
 
 ## 故障排查
 

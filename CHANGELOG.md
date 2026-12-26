@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+### Changed
+
+- Each release has exactly four packages, plus `checksums.txt`: `gitpersona_<version>_darwin_arm64.tar.gz` for macOS
+  on Apple silicon, and for Linux x86_64 the `.deb`, the `.rpm` and a new Arch Linux `.pkg.tar.zst`. Intel Macs, Linux
+  on arm64 and the Linux `.tar.gz` archives are no longer built: build GitPersona there with
+  `go install github.com/weikxs/gitpersona/cmd/gitpersona@latest`. The Homebrew cask is for Apple silicon only. The
+  release page lists each package with a download link and the system it is for.
+- `install.sh` on Linux installs the `.deb`, the `.rpm` or the Arch package with apt, dnf, zypper, yum or pacman
+  (`sudo` asks for your password unless you are root), which puts `gitpersona` in `/usr/bin`; `--format deb|rpm|arch`
+  chooses one. On a Mac it installs to `~/.local/bin` as before (`--dir` and `--no-modify-path` are for the Mac now).
+  An older release given with `--version` installs the way it was published. When an older `gitpersona` from the
+  script comes first on PATH, it says to remove it and run `gitpersona apply`. Only HTTPS downloads are allowed, or
+  plain HTTP on this machine.
+- Before each release, every package is built from the commit to tag and installed and run on its system (Ubuntu,
+  Fedora, Arch Linux and an Apple silicon Mac). Builds take their date and file times from the commit, so the same
+  commit always builds the same files.
+
 ## [0.2.0] - 2026-10-29
 
 ### Added

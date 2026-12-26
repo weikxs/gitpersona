@@ -242,13 +242,13 @@ when you ask for them (`gitpersona check-ssh`, or “Ask the hosts over SSH” o
 
 | System | CPU | Status |
 |---|---|---|
-| macOS 12 Monterey or newer | Apple silicon (M1 and later) | Supported, tested before each release |
-| macOS 12 Monterey or newer | Intel | Supported, tested before each release |
-| Linux: Debian, Ubuntu, Fedora, Arch, Alpine and others (glibc or musl) | x86_64, arm64 | Supported, tested on every change |
+| macOS 12 Monterey or newer | Apple silicon (M1 and later) | Supported, with a package, installed and tested before each release |
+| Linux with apt, dnf, zypper or pacman: Debian, Ubuntu, Fedora, openSUSE, Arch and others | x86_64 | Supported, with a package, installed and tested before each release |
+| macOS on Intel, Linux on arm64, Alpine and other Linux | Intel, x86_64, arm64 | Works; no package: [build it with Go](#other-ways) |
 | Windows | — | Planned |
 
 Every pull request runs the tests on Linux x86_64; before each release they also run on Apple silicon and Intel Macs
-and on Linux arm64.
+and on Linux arm64, and each package is installed and run on its system.
 
 **Requirements**
 
@@ -264,8 +264,8 @@ and on Linux arm64.
 
 ### Install script (macOS and Linux, recommended)
 
-One command, fully automatic. It works the same on a Mac (Apple silicon or Intel) and on Linux (x86_64 or arm64,
-glibc or musl: Debian, Ubuntu, Fedora, Arch, Alpine and others):
+One command, fully automatic, on a Mac with Apple silicon and on Linux x86_64 with apt, dnf, zypper or pacman (Debian,
+Ubuntu, Fedora, openSUSE, Arch and others):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh
@@ -275,15 +275,18 @@ No `curl`? Use `wget -qO- https://raw.githubusercontent.com/weikxs/gitpersona/ma
 
 What it does, step by step:
 
-1. Detects the system (macOS or Linux) and the CPU (x86_64 or arm64; an Apple silicon Mac gets the native build even
-   from a Rosetta terminal).
-2. Finds the latest release and downloads the matching archive from GitHub.
-3. Checks the archive against the release's `checksums.txt` (SHA-256), and stops without installing anything if it
-   does not match.
-4. Installs the `gitpersona` binary to `~/.local/bin` (to `/usr/local/bin` when run as root), replacing an older one
-   in place. On macOS it removes the quarantine flag, so Gatekeeper does not block the unsigned binary.
-5. If that directory is not on your `PATH`, adds it to your shell's startup file (`~/.zshrc`, `~/.bashrc` on Linux or
-   `~/.bash_profile` on macOS, fish's `conf.d`, or `~/.profile`), once, in a marked line.
+1. Detects the system (macOS or Linux) and the CPU (an Apple silicon Mac gets the native build even from a Rosetta
+   terminal), and on Linux the package manager: apt, dnf, zypper or pacman.
+2. Finds the latest release and downloads the matching package from GitHub: the Mac archive, or the `.deb`, `.rpm`
+   or Arch package.
+3. Checks it against the release's `checksums.txt` (SHA-256), and stops without installing anything if it does not
+   match.
+4. **On a Mac:** installs the `gitpersona` binary to `~/.local/bin` (to `/usr/local/bin` when run as root), replacing
+   an older one in place, and removes the quarantine flag, so Gatekeeper does not block the unsigned binary. If that
+   directory is not on your `PATH`, it adds it to your shell's startup file (`~/.zshrc`, `~/.bash_profile`, fish's
+   `conf.d`, or `~/.profile`), once, in a marked line.
+5. **On Linux:** installs the package with the package manager, which puts `gitpersona` in `/usr/bin`; `sudo` asks
+   for your password unless you run it as root.
 6. Runs `gitpersona version` to confirm the binary works.
 
 **On a Mac, step by step:**
@@ -298,20 +301,24 @@ gh auth login          # once per GitHub account
 gitpersona setup --web
 ```
 
-**On Linux, step by step:** the same. Run the same `curl` command in a terminal (or the `wget` one), open a new
-terminal, and run the three commands above. As a normal user it installs to `~/.local/bin`; no `sudo` is needed.
+**On Linux, step by step:** run the same `curl` command in a terminal (or the `wget` one), enter your password when
+`sudo` asks, and run the three commands above. Upgrading from a release up to 0.2.0, which the script put in
+`~/.local/bin`: remove `~/.local/bin/gitpersona` and the line marked `# Added by the GitPersona installer` in your
+shell's startup file, then run `gitpersona apply` so Git uses `/usr/bin/gitpersona`; the script reminds you.
 
 Options go after `sh -s --`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --version v0.1.0      # a specific release
-curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --dir ~/bin           # another directory
-curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --no-modify-path      # leave shell files alone
+curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --version v0.3.0      # a specific release
+curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --format rpm          # Linux: another package
+curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --dir ~/bin           # Mac: another directory
+curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh -s -- --no-modify-path      # Mac: leave shell files alone
 ```
 
 To upgrade, run the same command again. To read the script before running it:
 `curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh -o install.sh && less install.sh && sh install.sh`. It needs only `sh`, `curl` or `wget`, `tar`
-and `sha256sum` or `shasum`, which every Mac and Linux system has; it never uses `sudo`.
+and `sha256sum` or `shasum`, which every Mac and Linux system has; on Linux it uses `sudo` only to run the package
+manager.
 
 ### Other ways
 
@@ -330,25 +337,27 @@ make build
 ./bin/gitpersona version   # then put bin/gitpersona on your PATH
 ```
 
-**Homebrew** (macOS and Linux):
+**Homebrew** (macOS, Apple silicon):
 
 ```sh
 brew install weikxs/tap/gitpersona
 ```
 
 The binary is not signed or notarized by Apple, and there are no plans to sign it, so on macOS the cask removes the
-quarantine flag from it after installing; see [SECURITY.md](SECURITY.md#release-binaries-and-macos). Homebrew picks the build for your Mac (Apple silicon or Intel) by itself.
+quarantine flag from it after installing; see [SECURITY.md](SECURITY.md#release-binaries-and-macos).
 
-**Linux packages** from the [releases page](https://github.com/weikxs/gitpersona/releases),
-for x86_64 (`amd64`) and arm64:
+**A package by hand** from the [releases page](https://github.com/weikxs/gitpersona/releases); each release lists its
+four packages with a download link, and `checksums.txt` to check them:
 
-```sh
-sudo apt install ./gitpersona_<version>_linux_amd64.deb   # Debian, Ubuntu
-sudo dnf install ./gitpersona_<version>_linux_amd64.rpm   # Fedora, RHEL
-```
+| Package | For |
+|---|---|
+| `gitpersona_<version>_darwin_arm64.tar.gz` | macOS, Apple silicon: unpack it and put `gitpersona` on your PATH |
+| `gitpersona_<version>_linux_amd64.deb` | Linux x86_64, Debian and Ubuntu: `sudo apt install ./gitpersona_<version>_linux_amd64.deb` |
+| `gitpersona_<version>_linux_amd64.rpm` | Linux x86_64, Fedora, RHEL and openSUSE: `sudo dnf install ./gitpersona_<version>_linux_amd64.rpm` |
+| `gitpersona_<version>_linux_amd64.pkg.tar.zst` | Linux x86_64, Arch: `sudo pacman -U ./gitpersona_<version>_linux_amd64.pkg.tar.zst` |
 
-Archives (`.tar.gz`) for every system are there too, with `checksums.txt` to check them. On Alpine, Arch and other
-systems, use the install script above or an archive: the binary has no dependencies besides Git.
+On an Intel Mac, Linux on arm64, Alpine and other systems without one of those package managers, build it with Go
+(above): the binary has no dependencies besides Git.
 
 ## Quick start
 
@@ -531,7 +540,8 @@ Prompt and plugin-manager setups (tide, Powerlevel10k, Starship, fisher, oh-my-z
   installer` and the `export PATH=…` line after it, in `.zshrc` (in `$ZDOTDIR` or `~`), `~/.bashrc` (Linux),
   `~/.bash_profile` (macOS) or `~/.profile`; for fish, delete `~/.config/fish/conf.d/gitpersona-path.fish`. If you set
   up the shell by hand or with fisher, remove those lines or `~/.config/fish/conf.d/gitpersona.fish` too. Then delete
-  `~/.config/gitpersona` and the binary (`~/.local/bin/gitpersona` with `install.sh`).
+  `~/.config/gitpersona` and the binary: on a Mac `~/.local/bin/gitpersona` (with `install.sh`); on Linux remove the
+  package (`sudo apt remove gitpersona`, `sudo dnf remove gitpersona` or `sudo pacman -R gitpersona`).
 
 ## Troubleshooting
 

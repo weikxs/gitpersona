@@ -2,14 +2,22 @@ name: Full
 
 # The runs a pull request leaves out, on demand (Actions >
 # Full > Run workflow): the tests on both Mac families and Linux arm64, and
-# install.sh against the latest release on every system it supports. Nothing
-# requires these jobs to merge.
+# install.sh against the latest release on every system it supports. With a
+# version, it also builds that release's four packages from this commit (as
+# the release will, without publishing) and installs and runs each one on its
+# system: run it on the commit to tag before every release. Nothing requires
+# these jobs to merge.
 on:
   # The weekly run is off for now; only the Run workflow button starts it.
   # To turn it back on, uncomment these two lines.
   # schedule:
   #   - cron: "23 4 * * 1"
   workflow_dispatch:
+    inputs:
+      version:
+        description: Build and install this release's packages from this commit, such as 0.3.0 (empty skips it)
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -33,23 +41,133 @@ jobs:
       - name: Format, vet, privacy, tests with coverage
         run: make check
 
-  # install.sh against the latest release, on each system it supports: it
-  # must pick the right build, check it and install a binary that runs.
+  # install.sh against the latest release, on each system it has a package
+  # for: it must pick the right one, check it and install a binary that runs.
   install-script:
     name: install.sh (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel, ubuntu-latest, ubuntu-24.04-arm]
+        os: [macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install with the script
         run: |
           sh install.sh --dir "$RUNNER_TEMP/bin" --no-modify-path
-          "$RUNNER_TEMP/bin/gitpersona" version
+          # The Mac archive (and a Linux archive of releases up to 0.2.0) goes to --dir; a Linux package to /usr/bin.
+          if [ -x "$RUNNER_TEMP/bin/gitpersona" ]; then bin="$RUNNER_TEMP/bin/gitpersona"; else bin=/usr/bin/gitpersona; fi
+          "$bin" version
+          echo "BIN=$bin" >> "$GITHUB_ENV"
       - name: The build matches this CPU
         run: |
           case "$(uname -m)" in x86_64) want='x86-64|x86_64' ;; *) want='arm64|aarch64' ;; esac
-          file "$RUNNER_TEMP/bin/gitpersona" | grep -Eq "$want"
+          file "$BIN" | grep -Eq "$want"
+
+  # The release's packages, built from this commit exactly as release.yml will
+  # build them from the tag (the same commit builds the same files).
+  packages:
+    name: packages (build)
+    if: inputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: The version is a release version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.x"
+          check-latest: true
+          cache: false
+      # A local tag only, never pushed, so GoReleaser names the files as the release will.
+      - name: Tag this commit locally
+        env:
+          VERSION: ${{ inputs.version }}
+        run: git tag "v$VERSION"
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.6 # same as release.yml
+          args: release --clean --skip=publish,announce
+      - name: Exactly the four packages
+        run: |
+          cd dist
+          for f in gitpersona_*; do printf '%s\n' "$f"; done | sort > /tmp/files
+          cat /tmp/files
+          test "$(wc -l < /tmp/files)" -eq 4
+          grep -q '_darwin_arm64\.tar\.gz$' /tmp/files
+          grep -q '_linux_amd64\.deb$' /tmp/files
+          grep -q '_linux_amd64\.rpm$' /tmp/files
+          grep -q '_linux_amd64\.pkg\.tar\.zst$' /tmp/files
+          cat checksums.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: |
+            dist/gitpersona_*
+            dist/checksums.txt
+          if-no-files-found: error
+
+  # Each package installed by install.sh, as a user would, from a stand-in
+  # release served on this machine; then the installed gitpersona must run
+  # and report this version.
+  packages-install:
+    name: packages (install, ${{ matrix.name }})
+    needs: packages
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Ubuntu .deb", os: ubuntu-latest, image: "" }
+          - { name: "Fedora .rpm", os: ubuntu-latest, image: "fedora:latest" }
+          - { name: "Arch Linux .pkg.tar.zst", os: ubuntu-latest, image: "archlinux:latest" }
+          - { name: "macOS Apple silicon .tar.gz", os: macos-latest, image: "" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ inputs.version }}
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: release/download/v${{ inputs.version }}
+      - name: Serve the release on this machine
+        run: |
+          (cd release && python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            curl -fsS "http://127.0.0.1:8765/download/v$VERSION/checksums.txt" >/dev/null && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Install and run
+        run: |
+          base=http://127.0.0.1:8765
+          if [ -n "$IMAGE" ]; then
+            case "$IMAGE" in archlinux:*) prep='pacman -Syu --noconfirm --needed curl >/dev/null' ;; *) prep=true ;; esac
+            docker run --rm --network host -v "$PWD/install.sh:/install.sh:ro" -e "V=$VERSION" -e "B=$base" "$IMAGE" sh -c "
+              set -e; $prep
+              GITPERSONA_BASE_URL=\$B sh /install.sh --version v\$V
+              /usr/bin/gitpersona version | tee /dev/stderr | grep -q \"^gitpersona \$V \"
+              /usr/bin/gitpersona help >/dev/null"
+          elif [ "$(uname -s)" = Darwin ]; then
+            GITPERSONA_BASE_URL=$base sh install.sh --version "v$VERSION" --dir "$RUNNER_TEMP/bin" --no-modify-path
+            "$RUNNER_TEMP/bin/gitpersona" version | tee /dev/stderr | grep -q "^gitpersona $VERSION "
+            file "$RUNNER_TEMP/bin/gitpersona" | grep -q arm64
+            "$RUNNER_TEMP/bin/gitpersona" help >/dev/null
+          else
+            GITPERSONA_BASE_URL=$base sh install.sh --version "v$VERSION"
+            /usr/bin/gitpersona version | tee /dev/stderr | grep -q "^gitpersona $VERSION "
+            /usr/bin/gitpersona help >/dev/null
+          fi
