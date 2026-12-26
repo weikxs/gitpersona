@@ -16,10 +16,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # The tests and GoReleaser need no Git credentials; do not leave the
+          # write token in .git/config while they run.
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.26.x"
           check-latest: true
+          cache: false # a release never builds from a cache another run wrote
       # The release page is .github/release-notes/<tag>.md, written by a
       # person from TEMPLATE.md; never commit messages, hashes or emails.
       - name: Release notes are written
@@ -37,7 +41,7 @@ jobs:
         run: make check
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          version: "~> v2"
+          version: v2.20.6 # pinned: this step holds the tap's SSH key
           args: release --clean --release-notes .github/release-notes/${{ github.ref_name }}.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

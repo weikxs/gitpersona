@@ -64,7 +64,7 @@ jobs:
         if: steps.diff.outputs.code == 'true'
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          version: "~> v2"
+          version: v2.20.6 # same as release.yml
           args: check
       - name: Shellcheck the install script
         if: steps.diff.outputs.install == 'true'
