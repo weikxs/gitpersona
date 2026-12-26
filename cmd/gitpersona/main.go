@@ -151,22 +151,32 @@ func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 }
 
 func help(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
+	name, extra, ok := splitFirst(args)
+	if !ok {
 		fmt.Fprint(stdout, usage)
 		return exitOK
 	}
-	if len(args) > 1 {
-		return unexpected(stderr, "help", args[1])
+	if len(extra) > 0 {
+		return unexpected(stderr, "help", extra[0])
 	}
-	cmd, ok := commands[args[0]]
+	cmd, ok := commands[name]
 	if !ok {
-		fmt.Fprintf(stderr, "gitpersona: unknown command %q\nRun 'gitpersona help' for usage.\n", args[0])
+		fmt.Fprintf(stderr, "gitpersona: unknown command %q\nRun 'gitpersona help' for usage.\n", name)
 		return exitUsage
 	}
-	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	cmd.bind(fs)
 	printCommandHelp(stdout, cmd, fs)
 	return exitOK
+}
+
+// splitFirst returns the first argument and the rest; ok is false when there
+// are no arguments.
+func splitFirst(args []string) (first string, rest []string, ok bool) {
+	if len(args) == 0 {
+		return "", nil, false
+	}
+	return args[0], args[1:], true
 }
 
 func printCommandHelp(w io.Writer, cmd command, fs *flag.FlagSet) {
