@@ -20,8 +20,9 @@
   <img alt="在两个目录里运行 gitpersona whoami 显示两个账户；gitpersona verify 确认每个仓库都符合预期" src="docs/images/terminal-light.png" width="880">
 </picture>
 
-> **状态：第一个正式版本（0.1）。** 下面的功能都已可用，并在 macOS 和 Linux 上测试：GitHub、GitLab、Bitbucket 及其他主机的
-> 配置文件、命令行、中英双语的网页控制台、shell 集成和 `gh` / `glab` 切换。Windows 在计划中。欢迎反馈和提交 issue。
+> **状态：已正式发布并持续维护**（[最新版本](https://github.com/weikxs/gitpersona/releases/latest)）。下面的功能都已可用，
+> 并在 macOS 和 Linux 上测试：GitHub、GitLab、Bitbucket 及其他主机的配置文件、命令行、中英双语的网页控制台、shell 集成和
+> `gh` / `glab` 切换。Windows 在计划中。欢迎反馈和提交 issue。
 
 ## 目录
 
@@ -48,7 +49,7 @@
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh   # macOS 和 Linux，全自动安装
-brew install weikxs/tap/gitpersona          # 或者用 Homebrew
+brew install weikxs/tap/gitpersona          # 或者用 Homebrew（macOS）
 ```
 
 **2. 在浏览器里完成配置。** 先用 `gh auth login` 把每个 GitHub 账户登录一次，然后运行：
@@ -74,8 +75,8 @@ GitPersona 会找出你的账户、已有的 `includeIf` 身份、SSH 别名和�
 
 ## 网页控制台
 
-`gitpersona ui` 会在浏览器里打开一个本地控制台（只监听 127.0.0.1；链接只能用一次，关闭标签页大约 10 秒后，或 15 分钟不用，会自动停止）。
-命令行能做的事这里都能做，并且中英双语：默认跟随系统语言，其次是浏览器语言，都不是中英文时显示英文；
+`gitpersona ui` 会在浏览器里打开一个本地控制台（只监听 127.0.0.1；链接只能用一次，关闭标签页大约 10 秒后，
+或 15 分钟不用，会自动停止）。命令行能做的事这里都能做，并且中英双语：默认跟随系统语言，其次是浏览器语言，都不是中英文时显示英文；
 侧栏底部的开关可以切换当前页面的语言。
 
 **总览：** 关键数字（账户、仓库、串号、需留意、体检），需要处理的事放在最前面，
@@ -433,11 +434,11 @@ profile = "globex"
 
 | 命令 | 作用 |
 |---|---|
-| `gitpersona setup [--yes] [--no-shell] [--keep-old-rules] [--default <profile> \| --no-default] [--print \| --web]` | 根据你已有的东西一步完成设置（账户、已有身份、仓库、SSH 别名、shell）；除非加 `--yes`，写入前会先询问；`--web` 在浏览器里展示，也可以逐步调整 |
+| `gitpersona setup [--yes] [--no-shell] [--keep-old-rules] [--default <profile> \| --no-default] [--print \| --web [--no-open]]` | 根据你已有的东西一步完成设置（账户、已有身份、仓库、SSH 别名、shell）；除非加 `--yes`，写入前会先询问；`--print` 只显示配置、不写入；`--web` 在浏览器里展示，也可以逐步调整（`--no-open` 只打印链接，不自动打开浏览器） |
 | `gitpersona ui [--no-open]` | 在浏览器里打开中英双语的网页控制台：总览、账户及其身份、目录和钉住、仓库核对、应用前的差异预览、体检、shell 和备份。只监听 127.0.0.1，链接只能用一次，关闭标签页后不久或闲置 15 分钟后自动退出 |
 | `gitpersona apply [--dry-run] [--yes]` | 生成 Git 配置；`--dry-run` 只预览，`--yes` 允许删除已删除配置文件对应的文件 |
 | `gitpersona whoami [--json] [--check]` | 显示此处 Git 使用哪个配置文件及原因；`--check` 在 Git 实际结果不一致时报错 |
-| `gitpersona verify [--all] [--ssh] [--json] [<目录>...]` | 逐个核对配置文件目录和钉住的仓库（以及你指定的目录）：提交用的作者、每个远程推送用的账户，是否与配置文件一致；标出用错身份、远程地址里写有令牌、不同密钥共用 SSH 连接等问题。只读取配置；`--ssh` 会像推送一样登录每个 SSH 主机一次，由主机报出账户 |
+| `gitpersona verify [--all] [--ssh] [--json] [<目录>...]` | 逐个核对配置文件目录和钉住的仓库（以及你指定的目录）：提交用的作者、每个远程推送用的账户，是否与配置文件一致；标出用错身份、远程地址里写有令牌、不同密钥共用 SSH 连接等问题。只读取配置；`--all` 把符合预期的仓库也列出来；`--ssh` 会像推送一样登录每个 SSH 主机一次，由主机报出账户 |
 | `gitpersona use <profile>` | 让当前目录使用某个配置文件（保留 config.toml 里的注释） |
 | `gitpersona remove [dir]` | 不再把某个目录分配给配置文件 |
 | `gitpersona pin <profile>` / `unpin` | 把当前仓库绑定到某个配置文件，或取消钉住 |
@@ -447,9 +448,11 @@ profile = "globex"
 | `gitpersona check-ssh [--profile <id>]` | 用每个配置文件的 SSH 密钥连接它的主机，报告主机认出的账户；只在你主动运行时执行，GitPersona 不打开密钥（由 ssh 使用） |
 | `gitpersona shells [--json]` | 显示你的默认 shell、当前正在用的 shell，以及已安装的 shell |
 | `gitpersona install-shell [--shell fish,zsh,bash]` | 为 shell 加上提示符显示（以及 gh / glab 切换）；默认只装你的登录 shell |
+| `gitpersona init <fish\|zsh\|bash>` | 打印 shell 集成脚本，用于手动设置 shell（见 [docs/integrations.md](docs/integrations.md)） |
 | `gitpersona prompt [--format]` | 输出此处 Git 使用的账户，供提示符使用（`{account}`、`{profile}`、`{host}`） |
 | `gitpersona rollback [<name>\|latest] [--yes]` | 列出备份，或恢复其中一个（恢复前会先备份当前状态） |
 | `gitpersona uninstall [--yes]` | 从 Git 配置中移除 GitPersona，并放回它接管的 `includeIf` 规则；保留 config.toml |
+| `gitpersona version` | 显示版本和构建信息 |
 | `gitpersona help <command>` | 显示某个命令的参数 |
 
 提示符和插件管理器（tide、Powerlevel10k、Starship、fisher、oh-my-zsh）的配置见 [docs/integrations.md](docs/integrations.md)。
@@ -501,13 +504,15 @@ profile = "globex"
   所以一次回滚会撤销整个操作。
 - `gitpersona uninstall` 从你的 Git 配置中移除 GitPersona 的区块，并把 setup 接管的 `includeIf` 规则原样放回。
   `config.toml` 会保留，运行 `gitpersona apply` 即可恢复一切。
-- 要彻底删除：运行 `gitpersona uninstall`（它也会删掉 `install-shell` 加的 shell 设置），然后删掉 `install.sh`
-  为了把程序加入 PATH 而加的两行：`# Added by the GitPersona installer` 这一行和它后面的 `export PATH=…` 行，位于
-  `.zshrc`（在 `$ZDOTDIR` 或 `~` 中）、`~/.bashrc`（Linux）、`~/.bash_profile`（macOS）或 `~/.profile` 中；fish 则删除
-  `~/.config/fish/conf.d/gitpersona-path.fish`。如果你是手动或用 fisher 设置的 shell，也要删掉那些行或
-  `~/.config/fish/conf.d/gitpersona.fish`。最后删除 `~/.config/gitpersona` 和程序本身：Mac 上是
-  `~/.local/bin/gitpersona`（用 `install.sh` 安装的）；Linux 上卸载安装包（`sudo apt remove gitpersona`、
-  `sudo dnf remove gitpersona` 或 `sudo pacman -R gitpersona`）。
+- 要彻底删除：运行 `gitpersona uninstall`（它也会删掉 `install-shell` 加的 shell 设置；如果你是手动或用 fisher 设置的
+  shell，也要删掉那些行或 `~/.config/fish/conf.d/gitpersona.fish`），删除 `~/.config/gitpersona`，再按安装方式删除程序：
+  - **Homebrew：** `brew uninstall gitpersona`。
+  - **Mac 上用安装脚本装的：** 删除 `~/.local/bin/gitpersona`（或你用 `--dir` 指定的目录），以及脚本为了把它加入 PATH
+    而加的两行：`# Added by the GitPersona installer` 这一行和它后面的 `export PATH=…` 行，位于 `.zshrc`（在
+    `$ZDOTDIR` 或 `~` 中）、`~/.bash_profile` 或 `~/.profile` 中；fish 则删除 `~/.config/fish/conf.d/gitpersona-path.fish`。
+  - **Linux：** 用 `sudo apt remove gitpersona`、`sudo dnf remove gitpersona`、`sudo zypper remove gitpersona` 或
+    `sudo pacman -R gitpersona` 卸载安装包。0.2.0 及更早版本由脚本装在 `~/.local/bin` 的，按 Mac 的方法删除，PATH 那两行在
+    `~/.bashrc` 里。
 
 ## 故障排查
 

@@ -20,9 +20,10 @@ and a check that proves no repository commits or pushes as the wrong account.
   <img alt="gitpersona whoami in two folders shows two accounts; gitpersona verify finds every repository as expected" src="docs/images/terminal-light.png" width="880">
 </picture>
 
-> **Status: first release (0.1).** Everything below works and is tested on macOS and Linux: GitHub, GitLab, Bitbucket
-> and other-host profiles, the command line, the web console in English and Chinese, shell integration and `gh` /
-> `glab` switching. Windows is planned. Feedback and issues are welcome.
+> **Status: released and maintained** ([latest release](https://github.com/weikxs/gitpersona/releases/latest)).
+> Everything below works and is tested on macOS and Linux: GitHub, GitLab, Bitbucket and other-host profiles, the
+> command line, the web console in English and Chinese, shell integration and `gh` / `glab` switching. Windows is
+> planned. Feedback and issues are welcome.
 
 ## Contents
 
@@ -49,7 +50,7 @@ and a check that proves no repository commits or pushes as the wrong account.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/weikxs/gitpersona/main/install.sh | sh   # macOS and Linux, fully automatic
-brew install weikxs/tap/gitpersona          # or Homebrew
+brew install weikxs/tap/gitpersona          # or Homebrew (macOS)
 ```
 
 **2. Set up in your browser.** Sign in to each GitHub account once with `gh auth login`, then:
@@ -78,8 +79,9 @@ profile; `gitpersona pin <profile>` handles the odd repository that lives elsewh
 ## The web console
 
 `gitpersona ui` opens a local console in your browser (only on 127.0.0.1; the link works once, and it stops
-about 10 seconds after you close the tab, or after 15 minutes without use). Everything the command line does is there, in English and Chinese: the page starts in your
-system's language, else your browser's, else English, and the switch in the sidebar changes it for the tab.
+about 10 seconds after you close the tab, or after 15 minutes without use). Everything the command line does is
+there, in English and Chinese: the page starts in your system's language, else your browser's, else English, and the
+switch in the sidebar changes it for the tab.
 
 **Overview:** the numbers that matter (accounts, repositories, identity mix-ups, notes, health), what needs attention
 first, and every account with the folders each of its identities covers.
@@ -454,11 +456,11 @@ Paths must be absolute or start with `~/`.
 
 | Command | What it does |
 |---|---|
-| `gitpersona setup [--yes] [--no-shell] [--keep-old-rules] [--default <profile> \| --no-default] [--print \| --web]` | Set GitPersona up from what you already have in one step (accounts, existing identities, repositories, SSH aliases, shell); asks before writing unless `--yes`; `--web` shows it in the browser, where you can also adjust it step by step |
+| `gitpersona setup [--yes] [--no-shell] [--keep-old-rules] [--default <profile> \| --no-default] [--print \| --web [--no-open]]` | Set GitPersona up from what you already have in one step (accounts, existing identities, repositories, SSH aliases, shell); asks before writing unless `--yes`; `--print` shows the configuration without writing it; `--web` shows it in the browser, where you can also adjust it step by step (`--no-open` prints the link instead of opening a browser) |
 | `gitpersona ui [--no-open]` | Open the web console in your browser, in English or Chinese: an overview, accounts with their identities, folders and pins, the repository check, a diff preview before applying, health checks, shells and backups. It listens only on 127.0.0.1, the link works once, and it stops soon after the tab is closed or after 15 minutes without use |
 | `gitpersona apply [--dry-run] [--yes]` | Generate the Git configuration; `--dry-run` previews, `--yes` allows removing files of deleted profiles |
 | `gitpersona whoami [--json] [--check]` | Show which profile Git uses here and why; `--check` fails when Git disagrees |
-| `gitpersona verify [--all] [--ssh] [--json] [<folder>...]` | Check every repository in your profiles' folders and pins (and the folders you name): the author its commits use and the account each remote pushes as, against its profile; flags another identity, tokens in remote URLs and SSH connections shared between keys. It reads only settings; `--ssh` signs in to each SSH host once, as a push would, so the host names the account |
+| `gitpersona verify [--all] [--ssh] [--json] [<folder>...]` | Check every repository in your profiles' folders and pins (and the folders you name): the author its commits use and the account each remote pushes as, against its profile; flags another identity, tokens in remote URLs and SSH connections shared between keys. It reads only settings; `--all` also lists the repositories that are as expected; `--ssh` signs in to each SSH host once, as a push would, so the host names the account |
 | `gitpersona use <profile>` | Make the current directory use a profile (keeps your comments in config.toml) |
 | `gitpersona remove [dir]` | Stop assigning a directory to a profile |
 | `gitpersona pin <profile>` / `unpin` | Bind the current repository to a profile, or remove the pin |
@@ -468,9 +470,11 @@ Paths must be absolute or start with `~/`.
 | `gitpersona check-ssh [--profile <id>]` | Connect to each profile's host with its SSH key and report which account the host says it is; runs only when you ask, and GitPersona never opens the key (ssh uses it) |
 | `gitpersona shells [--json]` | Show your default shell, the shell you use right now, and installed shells |
 | `gitpersona install-shell [--shell fish,zsh,bash]` | Add prompt display (and gh / glab switching) to your shells; defaults to your login shell |
+| `gitpersona init <fish\|zsh\|bash>` | Print the shell integration script, for setting a shell up by hand ([docs/integrations.md](docs/integrations.md)) |
 | `gitpersona prompt [--format]` | Print the account Git uses here, for prompts (`{account}`, `{profile}`, `{host}`) |
 | `gitpersona rollback [<name>\|latest] [--yes]` | List backups, or restore one (the current state is backed up first) |
 | `gitpersona uninstall [--yes]` | Remove GitPersona from your Git configuration and put back the `includeIf` rules it took over; keeps config.toml |
+| `gitpersona version` | Print the version and build information |
 | `gitpersona help <command>` | Show the flags of a command |
 
 Prompt and plugin-manager setups (tide, Powerlevel10k, Starship, fisher, oh-my-zsh): see [docs/integrations.md](docs/integrations.md).
@@ -535,13 +539,17 @@ Prompt and plugin-manager setups (tide, Powerlevel10k, Starship, fisher, oh-my-z
   changes are one backup, so a rollback undoes the whole operation.
 - `gitpersona uninstall` removes GitPersona's block from your Git configuration and puts back the `includeIf`
   rules setup took over, exactly as they were. `config.toml` stays, so `gitpersona apply` brings everything back.
-- To remove everything, run `gitpersona uninstall` (it also takes out the shell lines `install-shell` added), then
-  remove the two lines `install.sh` added to put the binary on your PATH: the line `# Added by the GitPersona
-  installer` and the `export PATH=…` line after it, in `.zshrc` (in `$ZDOTDIR` or `~`), `~/.bashrc` (Linux),
-  `~/.bash_profile` (macOS) or `~/.profile`; for fish, delete `~/.config/fish/conf.d/gitpersona-path.fish`. If you set
-  up the shell by hand or with fisher, remove those lines or `~/.config/fish/conf.d/gitpersona.fish` too. Then delete
-  `~/.config/gitpersona` and the binary: on a Mac `~/.local/bin/gitpersona` (with `install.sh`); on Linux remove the
-  package (`sudo apt remove gitpersona`, `sudo dnf remove gitpersona` or `sudo pacman -R gitpersona`).
+- To remove everything, run `gitpersona uninstall` (it also takes out the shell lines `install-shell` added; if you
+  set up a shell by hand or with fisher, remove those lines or `~/.config/fish/conf.d/gitpersona.fish` too), delete
+  `~/.config/gitpersona`, then remove the binary the way you installed it:
+  - **Homebrew:** `brew uninstall gitpersona`.
+  - **Install script on a Mac:** delete `~/.local/bin/gitpersona` (or the `--dir` you chose) and the two lines the
+    script added to put it on your PATH: the line `# Added by the GitPersona installer` and the `export PATH=…` line
+    after it, in `.zshrc` (in `$ZDOTDIR` or `~`), `~/.bash_profile` or `~/.profile`; for fish, delete
+    `~/.config/fish/conf.d/gitpersona-path.fish`.
+  - **Linux:** remove the package with `sudo apt remove gitpersona`, `sudo dnf remove gitpersona`,
+    `sudo zypper remove gitpersona` or `sudo pacman -R gitpersona`. A release up to 0.2.0 that the script put in
+    `~/.local/bin` is removed as on a Mac, with its PATH lines in `~/.bashrc`.
 
 ## Troubleshooting
 
